@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir source
           unzip -q 14-shizuku-14.0.47-ar1-source.zip -d source
-          echo "8eb969871fae922cce8c4d3cf98237a14c0ed6e0f37af59dd65ca2312ca9aff1  14-shizuku-14.0.47-ar1-source.zip" | sha256sum -c -
+          echo "c36053a01b865fd4ee05e507270000b98937c34bd22209f5f42d2fcf754daf0d  14-shizuku-14.0.47-ar1-source.zip" | sha256sum -c -
           chmod +x source/gradlew
       - name: Install Android components
         run: |
