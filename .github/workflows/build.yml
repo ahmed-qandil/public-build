@@ -37,7 +37,7 @@ jobs:
         working-directory: source
         run: |
           set -o pipefail
-          ./gradlew :app:lintStandardRelease :app:testStandardReleaseUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
+          ./gradlew :app:lint :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
       - name: Assemble
         working-directory: source
         run: |
