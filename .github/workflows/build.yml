@@ -1,4 +1,4 @@
-name: aShell 0.33-ar3 audits tests lint release
+name: ID Changer 1.1 lint build release
 on:
   push:
     branches: [main]
@@ -8,71 +8,48 @@ permissions:
 jobs:
   verify-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Unpack exact source
         run: |
           set -e
           mkdir source
-          unzip -q aShell-0.33-ar3-source.zip -d source
-          echo "cb72257a88690598b4a135e20be4b40b0f365f0a12bec022acf96cd60874667b  aShell-0.33-ar3-source.zip" | sha256sum -c -
+          unzip -q id-changer-1.1-source.zip -d source
+          echo "40601a3a444d850b1194ce2d7748b8b4b8fc6e343b0f44a46370166197b1dc59  id-changer-1.1-source.zip" | sha256sum -c -
           shopt -s dotglob
-          mv source/aShell-0.33-ar3/* source/
+          mv source/id-changer-1.1/* source/
           shopt -u dotglob
-          rmdir source/aShell-0.33-ar3
-          chmod +x source/gradlew
-          ls source | head
+          rmdir source/id-changer-1.1
+          ls source
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Show the SDK the build will use
+      - name: Install platform 34
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME/platforms" || true
-          ls "$ANDROID_HOME/build-tools" || true
-      - name: Source audits
-        working-directory: source
-        run: |
-          set -euo pipefail
-          python3 settings-audit.py --tree . | tee audit-settings.txt
-          python3 removals-check.py . | tee audit-removals.txt
-          python3 strings-check.py . | tee audit-strings.txt
-          python3 label-scan.py . | tee audit-labels.txt
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
+          "$SDKM" 'platforms;android-34' 'build-tools;34.0.0'
       - name: Unit tests
         working-directory: source
         run: |
           set -o pipefail
-          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" | tee unit-tests.txt
-          echo "--- unit test tasks ---"
-          grep -E 'Task :app:test|NO-SOURCE|BUILD SUCCESSFUL' unit-tests.txt || true
+          gradle :app:test --no-daemon --stacktrace | tee unit-tests.txt
+          grep -E 'NO-SOURCE|BUILD SUCCESSFUL' unit-tests.txt || true
       - name: Lint
         working-directory: source
-        run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+        run: gradle :app:lintRelease --no-daemon --stacktrace | tee lint-run.txt
       - name: Assemble unsigned release
         working-directory: source
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
-      - name: Inspect the release
-        working-directory: source
-        run: |
-          set -e
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          echo "APK=$APK"
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt2" dump badging "$APK" > apk-badging.txt
-          "$BT/aapt2" dump configurations "$APK" > apk-configs.txt
-          "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
-          grep -E '^[a-z]{2}(-r[A-Z]{2})?$' apk-configs.txt | sort -u > locales.txt || true
-          echo "--- badging ---"; head -3 apk-badging.txt
-          echo "--- locales ---"; cat locales.txt
-          echo "--- permissions ---"; cat apk-perms.txt
-          if "$BT/apksigner" verify "$APK"; then echo 'ERROR: the delivered release is signed'; exit 1; fi
-          echo 'unsigned: ok'
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
       - name: Lint gate
         working-directory: source
         run: |
@@ -81,43 +58,71 @@ jobs:
           tail -3 "$R"
           if grep -qE '^\S*: Error:' "$R"; then echo 'LINT FAILED'; grep -nE '^\S*: Error:' "$R"; exit 1; fi
           echo 'LINT OK: 0 errors'
-      - name: Verify the APK itself
+      - name: Verify the APK
         working-directory: source
         run: |
           set -e
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          python3 apk-verify.py "$APK" --aapt2 "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/aapt2" | tee apk-verify.txt
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" > apk-badging.txt
+          "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
+          echo "--- badging ---"; head -2 apk-badging.txt
+          echo "--- label ---"; grep -E "application-label|application:" apk-badging.txt
+          echo "--- permissions ---"; cat apk-perms.txt
+          python3 - "$APK" <<'PY'
+          import re, subprocess, sys, zipfile
+          apk = sys.argv[1]
+          badging = open('apk-badging.txt', encoding='utf-8').read()
+          fails = []
+          if "package: name='com.goldencrad.idchanger'" not in badging:
+              fails.append('package name is not com.goldencrad.idchanger')
+          if "versionCode='2'" not in badging:
+              fails.append('versionCode is not 2')
+          if "versionName='1.1'" not in badging:
+              fails.append('versionName is not 1.1')
+          labels = re.findall(r"application-label(?:-[a-z-]+)?:'([^']*)'", badging)
+          print('labels:', labels)
+          if labels != ['ID Changer']:
+              fails.append('application label is not exactly "ID Changer": %r' % labels)
+          perms = [l.strip() for l in open('apk-perms.txt', encoding='utf-8') if 'uses-permission' in l]
+          print('permissions:', perms)
+          if perms:
+              fails.append('the app now declares permissions, v1.0 declared none: %s' % perms)
+          with zipfile.ZipFile(apk) as z:
+              if any(n.startswith('META-INF/') and n.endswith(('.RSA', '.DSA', '.EC', '.SF')) for n in z.namelist()):
+                  fails.append('the APK is signed')
+              arsc = z.read('resources.arsc')
+              man = z.read('AndroidManifest.xml')
+          for enc in ('utf-8', 'utf-16-le'):
+              if 'ID Changer'.encode(enc) in arsc:
+                  print('label text present in resources.arsc (%s)' % enc)
+          for enc in ('utf-16-le', 'utf-8'):
+              txt = man.decode(enc, errors='ignore')
+              if 'com.goldencrad.idchanger' not in txt:
+                  fails.append('applicationId missing from the manifest (%s decode)' % enc)
+              if 'com.ahmed.goldencardidchanger' in txt:
+                  fails.append('WRONG APP: this is the Golden Card ID Changer package')
+          print('APK_CHECK=%s' % ('PASS' if not fails else 'FAIL'))
+          for f in fails:
+              print('  ' + f)
+          sys.exit(0 if not fails else 1)
+          PY
       - name: Publish build outputs
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=build-0.33-ar3
+          TAG=build-1.1
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for aShell 0.33-ar3 (verification only, not the delivered release)" --prerelease
+              --notes "Build outputs for ID Changer 1.1 (verification only, not the delivered release)" --prerelease
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
-          cp "$APK" source/aShell-v0.33-ar3-unsigned.apk
-          gh release upload "$TAG" source/aShell-v0.33-ar3-unsigned.apk source/apk-badging.txt source/apk-configs.txt source/apk-perms.txt source/locales.txt --repo "${{ github.repository }}" --clobber || true
-          for f in audit-settings.txt audit-removals.txt audit-strings.txt audit-labels.txt apk-verify.txt unit-tests.txt; do
+          cp "$APK" source/id-changer-1.1-unsigned.apk
+          gh release upload "$TAG" source/id-changer-1.1-unsigned.apk --repo "${{ github.repository }}" --clobber || true
+          for f in apk-badging.txt apk-perms.txt unit-tests.txt lint-run.txt; do
             [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
           done
           if [ -f source/app/build/reports/lint-results-release.txt ]; then
             gh release upload "$TAG" source/app/build/reports/lint-results-release.txt --repo "${{ github.repository }}" --clobber || true
           fi
-          if [ -d source/app/build/test-results/testReleaseUnitTest ]; then
-            (cd source/app/build/test-results && zip -q -r /tmp/test-results.zip testReleaseUnitTest) || true
-            gh release upload "$TAG" /tmp/test-results.zip --repo "${{ github.repository }}" --clobber || true
-          fi
-      - name: Upload diagnostics
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: ashell-review-outputs
-          retention-days: 2
-          path: |
-            source/app/build/reports/
-            source/app/build/test-results/
-            source/app/build/outputs/apk/release/
