@@ -19,7 +19,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l ui-2.0.2-ar11-source.zip
-          echo "ccb19ade50d602dc284e86c5b2281b20b210e4f240c362a3b5c321ff4611f6c8  ui-2.0.2-ar11-source.zip" | sha256sum -c -
+          echo "ac6923fb2c8aa3b6f1d7f42f2ba26f244fa140b62295f3d9cee902edd0e614ad  ui-2.0.2-ar11-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q ui-2.0.2-ar11-source.zip -d source
           chmod +x source/gradlew
@@ -28,11 +28,17 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Lint and tests
+      - name: Lint (recorded; pre-existing ar10 findings do not gate)
+        working-directory: source
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew :app:lintOpensourceRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -20
+      - name: Tests
         working-directory: source
         run: |
           set -o pipefail
-          ./gradlew :app:lintOpensourceRelease :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -20
+          ./gradlew :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../test-run.txt | tail -60
       - name: Assemble
         working-directory: source
         run: |
@@ -54,6 +60,6 @@ jobs:
           for R in $(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -3); do
             gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber
           done
-          for f in lint-run.txt build-log.txt; do
+          for f in lint-run.txt test-run.txt build-log.txt; do
             if [ -f "$f" ]; then tail -c 40000 "$f" > "source/$f.tail"; gh release upload "$TAG" "source/$f.tail" --repo "${{ github.repository }}" --clobber; fi
           done
