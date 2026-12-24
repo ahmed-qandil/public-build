@@ -1,4 +1,4 @@
-name: ZipXtract 7.2-ar2 lint test release
+name: aShell 0.33-ar3 audits tests lint release
 on:
   push:
     branches: [main]
@@ -17,13 +17,14 @@ jobs:
           java-version: 21
       - name: Unpack exact source
         run: |
+          set -e
           mkdir source
-          unzip -q zipxtract-7.2-ar2-source.zip -d source
-          echo "f132d3630d0901432bc8089cc9314c2b9736b52ada9699dd16343a753a4fa21e  zipxtract-7.2-ar2-source.zip" | sha256sum -c -
+          unzip -q aShell-0.33-ar3-source.zip -d source
+          echo "cb72257a88690598b4a135e20be4b40b0f365f0a12bec022acf96cd60874667b  aShell-0.33-ar3-source.zip" | sha256sum -c -
           shopt -s dotglob
-          mv source/zipxtract-7.2-ar2/* source/
+          mv source/aShell-0.33-ar3/* source/
           shopt -u dotglob
-          rmdir source/zipxtract-7.2-ar2
+          rmdir source/aShell-0.33-ar3
           chmod +x source/gradlew
           ls source | head
       - name: Install Android components
@@ -32,12 +33,18 @@ jobs:
           [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
           test -x "$SDKM"
           "$SDKM" --version
-          "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Unit tests
+          "$SDKM" 'platforms;android-37' 'build-tools;37.0.0'
+      - name: Source audits
         working-directory: source
         run: |
-          ./gradlew :app:tasks --all --console=plain 2>/dev/null | grep -iE '^(test|lint)' || true
-          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+          set -e
+          python3 settings-audit.py --tree . | tee audit-settings.txt
+          python3 removals-check.py . | tee audit-removals.txt
+          python3 strings-check.py . | tee audit-strings.txt
+          python3 label-scan.py . | tee audit-labels.txt
+      - name: Unit tests
+        working-directory: source
+        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
       - name: Lint
         working-directory: source
         run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
@@ -50,41 +57,59 @@ jobs:
           set -e
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "APK=$APK"
-          BT="$ANDROID_HOME/build-tools/36.0.0"
+          BT="$ANDROID_HOME/build-tools/37.0.0"
           "$BT/aapt2" dump badging "$APK" > apk-badging.txt
           "$BT/aapt2" dump configurations "$APK" > apk-configs.txt
           "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
           grep -E '^[a-z]{2}(-r[A-Z]{2})?$' apk-configs.txt | sort -u > locales.txt || true
+          echo "--- badging ---"; head -3 apk-badging.txt
           echo "--- locales ---"; cat locales.txt
           echo "--- permissions ---"; cat apk-perms.txt
           if "$BT/apksigner" verify "$APK"; then echo 'ERROR: the delivered release is signed'; exit 1; fi
           echo 'unsigned: ok'
-          ls app/build/reports/ 2>/dev/null || true
+      - name: Lint gate
+        working-directory: source
+        run: |
+          set -e
+          R=app/build/reports/lint-results-release.txt
+          tail -3 "$R"
+          if grep -qE '^\S*: Error:' "$R"; then echo 'LINT FAILED'; grep -nE '^\S*: Error:' "$R"; exit 1; fi
+          echo 'LINT OK: 0 errors'
+      - name: Verify the APK itself
+        working-directory: source
+        run: |
+          set -e
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          python3 apk-verify.py "$APK" --aapt2 "$ANDROID_HOME/build-tools/37.0.0/aapt2" | tee apk-verify.txt
       - name: Publish build outputs
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=build-7.2-ar2
+          TAG=build-0.33-ar3
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for ZipXtract 7.2-ar2 (verification only, not the delivered release)" --prerelease
+              --notes "Build outputs for aShell 0.33-ar3 (verification only, not the delivered release)" --prerelease
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
-          gh release upload "$TAG" "$APK" source/apk-badging.txt source/apk-configs.txt source/apk-perms.txt source/locales.txt --repo "${{ github.repository }}" --clobber || true
+          cp "$APK" source/aShell-v0.33-ar3-unsigned.apk
+          gh release upload "$TAG" source/aShell-v0.33-ar3-unsigned.apk source/apk-badging.txt source/apk-configs.txt source/apk-perms.txt source/locales.txt --repo "${{ github.repository }}" --clobber || true
+          for f in audit-settings.txt audit-removals.txt audit-strings.txt audit-labels.txt apk-verify.txt; do
+            [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
+          done
           if [ -f source/app/build/reports/lint-results-release.txt ]; then
             gh release upload "$TAG" source/app/build/reports/lint-results-release.txt --repo "${{ github.repository }}" --clobber || true
           fi
-          if [ -d source/app/build/reports/tests ]; then
-            (cd source/app/build/reports && zip -q -r /tmp/test-reports.zip tests) || true
-            gh release upload "$TAG" /tmp/test-reports.zip --repo "${{ github.repository }}" --clobber || true
+          if [ -d source/app/build/test-results/testReleaseUnitTest ]; then
+            (cd source/app/build/test-results && zip -q -r /tmp/test-results.zip testReleaseUnitTest) || true
+            gh release upload "$TAG" /tmp/test-results.zip --repo "${{ github.repository }}" --clobber || true
           fi
       - name: Upload diagnostics
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: zipxtract-review-outputs
+          name: ashell-review-outputs
           retention-days: 2
           path: |
             source/app/build/reports/
