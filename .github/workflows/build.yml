@@ -19,7 +19,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l shizutools-1.4.6-ar4-source.zip
-          echo "c40e5fc9113817c916e2598aa507b4887733c876a5b327320f60f147ad8d4261  shizutools-1.4.6-ar4-source.zip" | sha256sum -c -
+          echo "d086fad28c91ce574f6c71cfc512e27c705b79dfad94c9bdef86aa44074ac264  shizutools-1.4.6-ar4-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q shizutools-1.4.6-ar4-source.zip -d source
           chmod +x source/gradlew
