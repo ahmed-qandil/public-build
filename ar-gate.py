@@ -218,37 +218,61 @@ def string_names(path):
     return out
 
 
+LANG_DIR = re.compile(r'^values-(?:b\+[a-z]{2,3}(?:\+[A-Za-z0-9]+)*|[a-z]{2,3}(?:-r[A-Z]{2})?)$')
+
+
 def check_source(tree):
+    """Source-side checks: which languages the app ships, and Arabic completeness.
+
+    Language folders are values-<lang>[-rREGION] or values-b+<lang>; other values-*
+    folders are qualifiers (night, v27, sw600dp), not translations, and are reported
+    as such. Arabic is checked by string key across every values-ar file together,
+    because a project may split its English strings over many files and keep one
+    Arabic file, or the other way round.
+    """
     res = os.path.join(tree, 'app/src/main/res')
     if not os.path.isdir(res):
         info('no app/src/main/res in %s: source checks skipped' % tree)
         return
     head('source: languages and Arabic parity')
-    locales = sorted(os.path.basename(d) for d in glob.glob(os.path.join(res, 'values-*')) if os.path.isdir(d))
-    (ok if locales == ['values-ar'] else bad)('only values-ar next to values (%s)' % (', '.join(locales) or 'none'))
+    dirs = sorted(os.path.basename(d) for d in glob.glob(os.path.join(res, 'values-*')) if os.path.isdir(d))
+    locales = [d for d in dirs if LANG_DIR.match(d)]
+    qualifiers = [d for d in dirs if not LANG_DIR.match(d)]
+    (ok if locales == ['values-ar'] else bad)(
+        'only values-ar among the language folders (%s)' % (', '.join(locales) or 'none'))
+    if qualifiers:
+        info('qualifier folders, not translations: %s' % ', '.join(qualifiers))
+
+    need = {}
     for path in sorted(glob.glob(os.path.join(res, 'values', 'strings*.xml'))):
-        name = os.path.basename(path)
         try:
-            need = {k: v for k, v in string_names(path).items() if v != 'false'}
+            names = string_names(path)
         except ET.ParseError as err:
-            bad('%s does not parse (%s)' % (name, err))
+            bad('%s does not parse (%s)' % (os.path.basename(path), err))
             continue
-        if not need:
-            continue
-        ar = os.path.join(res, 'values-ar', name)
-        if not os.path.exists(ar):
-            bad('%s: no Arabic file' % name)
-            continue
+        for key, translatable in names.items():
+            if translatable != 'false':
+                need[key] = os.path.basename(path)
+    if not need:
+        info('no translatable strings under values/: nothing to compare')
+        return
+
+    have = set()
+    ar_files = sorted(glob.glob(os.path.join(res, 'values-ar', '*.xml')))
+    for path in ar_files:
         try:
-            have = string_names(ar)
+            have.update(string_names(path))
         except ET.ParseError as err:
-            bad('values-ar/%s does not parse (%s)' % (name, err))
-            continue
-        missing = sorted(k for k in need if k not in have)
-        if missing:
-            bad('%s: %d string(s) without Arabic: %s' % (name, len(missing), ', '.join(missing[:8])))
-        else:
-            ok('%s: %d strings, Arabic complete' % (name, len(need)))
+            bad('values-ar/%s does not parse (%s)' % (os.path.basename(path), err))
+    if not ar_files:
+        bad('no values-ar folder: the app ships no Arabic strings')
+        return
+    missing = sorted(k for k in need if k not in have)
+    if missing:
+        bad('%d of %d translatable strings have no Arabic (%s%s)'
+            % (len(missing), len(need), ', '.join(missing[:8]), ', ...' if len(missing) > 8 else ''))
+    else:
+        ok('%d translatable strings, Arabic complete across %d values-ar file(s)' % (len(need), len(ar_files)))
 
 
 def main():
