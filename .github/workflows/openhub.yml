@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'openhub-3.19.0-ar4-source.zip'
+      - 'openhub-verify.py'
       - '.github/workflows/openhub.yml'
   workflow_dispatch:
 permissions:
