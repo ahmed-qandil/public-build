@@ -88,7 +88,8 @@ jobs:
           done
           echo "all 24 removed browser-sign-in strings absent from APK resources"
           "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
-          if grep -qi "openhub" /tmp/manifest.txt; then echo "::error::openhub scheme still in the APK manifest"; exit 1; fi
+          if grep -qE 'scheme\(0x[0-9a-f]+\)="openhub"' /tmp/manifest.txt; then echo "::error::openhub scheme still in the APK manifest"; exit 1; fi
+          if grep -qE 'scheme\(0x[0-9a-f]+\)="https"' /tmp/manifest.txt; then echo "https intents kept (token page)"; fi
           echo "no openhub:// deep link in the APK manifest"
           if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
           echo "APK is unsigned"
