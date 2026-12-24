@@ -21,8 +21,9 @@ jobs:
         run: |
           set -e
           mkdir source
-          unzip -q NetForce-1.0.5-source.zip -d source
-          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  NetForce-1.0.5-source.zip" | sha256sum -c -
+          unzip -q netforce-1.0.5-source.zip -d source
+          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  netforce-1.0.5-source.zip" | sha256sum -c -
+          chmod +x source/gradlew
           ls source | head
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -37,14 +38,14 @@ jobs:
         working-directory: source
         run: |
           set -o pipefail
-          gradle :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee unit-tests.txt
+          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee unit-tests.txt
           grep -E 'NO-SOURCE|BUILD SUCCESSFUL' unit-tests.txt | tail -3 || true
       - name: Lint
         working-directory: source
-        run: gradle :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee lint-run.txt
+        run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee lint-run.txt
       - name: Assemble unsigned release
         working-directory: source
-        run: gradle :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g"
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g"
       - name: Lint report (recorded, not a gate)
         working-directory: source
         run: |
