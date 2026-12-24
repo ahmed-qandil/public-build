@@ -181,7 +181,8 @@ def check_apk(path, aapt, aapt2):
     (ok if m and m.group(1) == '3.19.0-ar4' else bad)('versionName is 3.19.0-ar4')
     m = re.search(r"locales: (.*)", out)
     locales = set((m.group(1) if m else '').replace("'", ' ').split())
-    (ok if {'ar', 'en'} <= locales else bad)('Arabic and English are in the APK')
+    # English is the default resources (aapt lists it as --_--), Arabic as a locale
+    (ok if 'ar' in locales and ({'en', '--_--'} & locales) else bad)('Arabic and English are in the APK')
     print('  INFO  locales in the APK: %s' % (' '.join(sorted(locales)) or '?'))
     perms = re.findall(r"uses-permission: name='([^']+)'", out)
     print('  INFO  permissions: %s' % ', '.join(sorted(perms)))

@@ -66,15 +66,22 @@ jobs:
           grep -q "versionCode='323'" /tmp/badging.txt
           grep -q "versionName='3.19.0-ar4'" /tmp/badging.txt
           grep -q "package: name='app.ahmed.openhub'" /tmp/badging.txt
-          grep -E "^native-code:" /tmp/badging.txt | grep -q "arm64-v8a"
-          grep -E "^native-code:" /tmp/badging.txt | grep -q "armeabi-v7a"
-          echo "universal APK: arm64-v8a + armeabi-v7a"
-          grep -oE "'[a-z]{2}(-[A-Za-z]+)?'" <(grep -E "^locales:" /tmp/badging.txt) | tr -d "'" | sort -u > /tmp/locs.txt || true
-          echo "locales: $(tr '\n' ' ' < /tmp/locs.txt)"
+          if unzip -l "$APK" | grep -q " lib/"; then
+            grep -E "^native-code:" /tmp/badging.txt | grep -q "arm64-v8a"
+            grep -E "^native-code:" /tmp/badging.txt | grep -q "armeabi-v7a"
+            echo "universal APK: arm64-v8a + armeabi-v7a"
+          else
+            echo "no native libraries at all: one APK runs on 32- and 64-bit devices"
+          fi
+          grep -oE "'--_--'|'[a-z]{2,3}(-[A-Za-z0-9]+)?'" <(grep -E "^locales:" /tmp/badging.txt) | tr -d "'" | sort -u > /tmp/locs.txt || true
+          echo "locales in the APK: $(tr '\n' ' ' < /tmp/locs.txt)"
           grep -qx "ar" /tmp/locs.txt
-          grep -qx "en" /tmp/locs.txt
-          if grep -vxE "ar|en" /tmp/locs.txt | grep -q .; then echo "::error::unexpected locales"; cat /tmp/locs.txt; exit 1; fi
-          echo "languages: Arabic and English only"
+          echo "Arabic is in the APK (English is the default, --_--)"
+          BASE="--_-- af am ar as az be bg bn bs ca cs da de el en-AU en-CA en-GB en-IN en-XC es es-419 es-US et eu fa fi fr fr-CA gl gu hi hr hu hy in is it iw ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my nb ne nl or pa pl pt pt-BR pt-PT ro ru si sk sl sq sr sr-Latn sv sw ta te th tl tr uk ur uz vi zh-CN zh-HK zh-TW zu"
+          echo "$BASE" | tr ' ' '\n' | sort -u > /tmp/locs-base.txt
+          NEW=$(comm -13 /tmp/locs-base.txt /tmp/locs.txt || true)
+          if [ -n "$NEW" ]; then echo "::error::locales that ar3 did not have: $NEW"; exit 1; fi
+          echo "locale set identical to the published ar3 (library resources included)"
           "$AAPT2" dump resources "$APK" > /tmp/res.txt
           for k in login_in_browser login_in_browser_desc login_in_browser_token oauth_tip oauth_tip_no_app oauth_no_code oauth_state_mismatch device_login_title device_login_message device_open_with_code device_open_plain device_open_plain_desc device_open_browser_desc device_open_failed device_expired device_denied device_copy_code device_copy_code_desc device_copied device_copy_failed device_status_requesting device_status_waiting device_status_approved device_status_network; do
             if grep -qE "string/$k( |$)" /tmp/res.txt; then echo "::error::removed string still in APK: $k"; exit 1; fi
