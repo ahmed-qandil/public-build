@@ -37,7 +37,7 @@ jobs:
         working-directory: source
         run: |
           set -o pipefail
-          ./gradlew :app:lintStandardRelease :app:testStandardReleaseUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
+          ./gradlew :app:lint :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
       - name: Assemble
         working-directory: source
         run: |
@@ -47,7 +47,7 @@ jobs:
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Emulator UI dump
-        timeout-minutes: 8
+        timeout-minutes: 9
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -69,28 +69,26 @@ jobs:
             adb shell uiautomator dump /sdcard/settings.xml; adb pull /sdcard/settings.xml source/ui-settings.xml
             adb shell screencap -p /sdcard/settings.png; adb pull /sdcard/settings.png source/ui-settings.png
             adb logcat -d -s AndroidRuntime > source/runtime-errors.txt
-            ls -l source/ui-*.xml
+            ls -l source/ui-main.xml source/ui-settings.xml
       - name: Publish outputs
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG=build-3.20.1-ar2
-          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
-            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for Privacy Browser 3.20.1-ar2 (verification only)" --prerelease
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes "Build outputs for Privacy Browser 3.20.1-ar2 (verification only)" --prerelease
           APK=$(find source/app/build/outputs/apk -name '*standard*release*.apk' | head -1)
-          [ -z "$APK" ] && APK=$(find source/app/build/outputs/apk -name '*release*.apk' | head -1)
           echo "APK=$APK"
           if [ -n "$APK" ]; then
             cp "$APK" source/privacy-browser-3.20.1-ar2-unsigned.apk
             gh release upload "$TAG" source/privacy-browser-3.20.1-ar2-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
           for f in ui-main.xml ui-settings.xml ui-main.png ui-settings.png runtime-errors.txt; do
-            [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
+            if [ -f "source/$f" ]; then gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber; fi
           done
-          R=$(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)
-          [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
+          for R in $(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -3); do
+            gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber
+          done
           for f in lint-run.txt build-log.txt; do
-            [ -f "$f" ] && tail -c 40000 "$f" > "source/$f.tail" && gh release upload "$TAG" "source/$f.tail" --repo "${{ github.repository }}" --clobber || true
+            if [ -f "$f" ]; then tail -c 40000 "$f" > "source/$f.tail"; gh release upload "$TAG" "source/$f.tail" --repo "${{ github.repository }}" --clobber; fi
           done
