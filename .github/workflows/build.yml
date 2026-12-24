@@ -1,4 +1,4 @@
-name: NetForce 1.0.5 build only
+name: TensorIMS 4.0.5-a12 build
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -18,38 +18,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unpack exact source
         run: |
-          ls -l netforce-1.0.5-source.zip
-          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  netforce-1.0.5-source.zip" | sha256sum -c -
+          ls -l tensorims-4.0.5-a12-source.zip
+          echo "45ac59ecf8ea5234dd367a373a391ebbb720ab42e09be19d86ed3a7b4bd43910  tensorims-4.0.5-a12-source.zip" | sha256sum -c -
           mkdir -p source
-          unzip -q netforce-1.0.5-source.zip -d source
+          unzip -q tensorims-4.0.5-a12-source.zip -d source
           chmod +x source/gradlew
           ls source | head
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - name: Install platform 36
+      - name: Install Android SDK components
         run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
-          "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Assemble unsigned release
+          cd "$ANDROID_HOME/cmdline-tools"
+          curl -sSL -o ct.zip https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
+          rm -rf latest && mkdir latest && unzip -q ct.zip -d latest && mv latest/cmdline-tools/* latest/ && rm -rf latest/cmdline-tools ct.zip
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build unsigned release APK
         working-directory: source
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g"
+        run: ./gradlew --no-daemon assembleTensorRelease -Dorg.gradle.jvmargs="-Xmx4g"
       - name: Publish the APK
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG=build-1.0.5
+          TAG=build-4.0.5-a12
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build output for NetForce 1.0.5 (verification only)" --prerelease
-          APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
+              --notes "Build output for TensorIMS 4.0.5-a12 (verification only)" --prerelease
+          APK=$(find source/app/build/outputs/apk -name '*release*.apk' | head -1)
           echo "APK=$APK"
           if [ -n "$APK" ]; then
-            cp "$APK" source/NetForce-1.0.5-unsigned.apk
-            gh release upload "$TAG" source/NetForce-1.0.5-unsigned.apk --repo "${{ github.repository }}" --clobber
+            cp "$APK" source/TensorIMS-4.0.5-a12-unsigned.apk
+            gh release upload "$TAG" source/TensorIMS-4.0.5-a12-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
-          R=$(find source/app/build/reports -name 'lint-results-release.txt' 2>/dev/null | head -1)
+          R=$(find source/app/build/reports -name 'lint-results*.txt' 2>/dev/null | head -1)
           [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
