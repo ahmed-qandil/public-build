@@ -23,7 +23,7 @@ jobs:
           set -e
           mkdir source
           unzip -q id-changer-1.1-source.zip -d source
-          echo "40601a3a444d850b1194ce2d7748b8b4b8fc6e343b0f44a46370166197b1dc59  id-changer-1.1-source.zip" | sha256sum -c -
+          echo "53f4b6114b14fe0d9c92b066e352662cffc5be14b55fb235a809e02cd5ce2dc3  id-changer-1.1-source.zip" | sha256sum -c -
           shopt -s dotglob
           mv source/id-changer-1.1/* source/
           shopt -u dotglob
@@ -69,44 +69,7 @@ jobs:
           echo "--- badging ---"; head -2 apk-badging.txt
           echo "--- label ---"; grep -E "application-label|application:" apk-badging.txt
           echo "--- permissions ---"; cat apk-perms.txt
-          python3 - "$APK" <<'PY'
-          import re, subprocess, sys, zipfile
-          apk = sys.argv[1]
-          badging = open('apk-badging.txt', encoding='utf-8').read()
-          fails = []
-          if "package: name='com.goldencrad.idchanger'" not in badging:
-              fails.append('package name is not com.goldencrad.idchanger')
-          if "versionCode='2'" not in badging:
-              fails.append('versionCode is not 2')
-          if "versionName='1.1'" not in badging:
-              fails.append('versionName is not 1.1')
-          labels = re.findall(r"application-label(?:-[a-z-]+)?:'([^']*)'", badging)
-          print('labels:', labels)
-          if labels != ['ID Changer']:
-              fails.append('application label is not exactly "ID Changer": %r' % labels)
-          perms = [l.strip() for l in open('apk-perms.txt', encoding='utf-8') if 'uses-permission' in l]
-          print('permissions:', perms)
-          if perms:
-              fails.append('the app now declares permissions, v1.0 declared none: %s' % perms)
-          with zipfile.ZipFile(apk) as z:
-              if any(n.startswith('META-INF/') and n.endswith(('.RSA', '.DSA', '.EC', '.SF')) for n in z.namelist()):
-                  fails.append('the APK is signed')
-              arsc = z.read('resources.arsc')
-              man = z.read('AndroidManifest.xml')
-          for enc in ('utf-8', 'utf-16-le'):
-              if 'ID Changer'.encode(enc) in arsc:
-                  print('label text present in resources.arsc (%s)' % enc)
-          for enc in ('utf-16-le', 'utf-8'):
-              txt = man.decode(enc, errors='ignore')
-              if 'com.goldencrad.idchanger' not in txt:
-                  fails.append('applicationId missing from the manifest (%s decode)' % enc)
-              if 'com.ahmed.goldencardidchanger' in txt:
-                  fails.append('WRONG APP: this is the Golden Card ID Changer package')
-          print('APK_CHECK=%s' % ('PASS' if not fails else 'FAIL'))
-          for f in fails:
-              print('  ' + f)
-          sys.exit(0 if not fails else 1)
-          PY
+          python3 apk-check.py "$APK"
       - name: Publish build outputs
         if: always()
         env:
