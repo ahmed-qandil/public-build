@@ -21,7 +21,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l newpipe-0.29.3-ar5-source.zip
-          echo "c1d7f9cae889c2dee03efe973a66f2ffae04f92ee36e01882fb62c2c49ea4637  newpipe-0.29.3-ar5-source.zip" | sha256sum -c -
+          echo "b44487e709732e48537e650b401a84e07094f62f012fbcc6acee8f4dc4fd1d3d  newpipe-0.29.3-ar5-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q newpipe-0.29.3-ar5-source.zip -d source
           chmod +x source/gradlew
