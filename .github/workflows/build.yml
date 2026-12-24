@@ -43,6 +43,9 @@ jobs:
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
               --notes "Build output for TensorIMS 4.0.5-a12 (verification only)" --prerelease
+          [ -f lint-errors.txt ] && gh release upload "$TAG" lint-errors.txt --repo "${{ github.repository }}" --clobber || true
+          R2=$(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)
+          [ -n "$R2" ] && gh release upload "$TAG" "$R2" --repo "${{ github.repository }}" --clobber || true
           APK=$(find source/app/build/outputs/apk -name '*release*.apk' | head -1)
           echo "APK=$APK"
           if [ -n "$APK" ]; then
