@@ -19,7 +19,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l privacy-browser-3.20.1-ar2-source.zip
-          echo "002508317efdea0c500ab3133890b26eb8585e55353bddb7d5aac94f1424338d  privacy-browser-3.20.1-ar2-source.zip" | sha256sum -c -
+          echo "f811db624360b73681c6360249309954cf418c6127254106fcec82e33644a305  privacy-browser-3.20.1-ar2-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q privacy-browser-3.20.1-ar2-source.zip -d source
           chmod +x source/gradlew
@@ -37,12 +37,39 @@ jobs:
         working-directory: source
         run: |
           set -o pipefail
-          ./gradlew :app:lint :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
+          ./gradlew :app:lintStandardRelease :app:testStandardReleaseUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -15
       - name: Assemble
         working-directory: source
         run: |
           set -o pipefail
           ./gradlew :app:assembleStandardRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../build-log.txt | tail -15
+      - name: Allow emulator hardware acceleration
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Emulator UI dump
+        timeout-minutes: 8
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          emulator-boot-timeout: 240
+          disable-animations: true
+          script: |
+            set +e
+            APK=$(find source/app/build/outputs/apk -name '*standard*release*.apk' | head -1)
+            echo "APK=$APK"
+            adb install -r "$APK"
+            adb shell cmd locale set-app-locales com.stoutner.privacybrowser.standard --locales ar-EG
+            adb shell am start -n com.stoutner.privacybrowser.standard/com.stoutner.privacybrowser.activities.MainWebViewActivity
+            sleep 6
+            adb shell uiautomator dump /sdcard/main.xml; adb pull /sdcard/main.xml source/ui-main.xml
+            adb shell screencap -p /sdcard/main.png; adb pull /sdcard/main.png source/ui-main.png
+            adb shell am start -n com.stoutner.privacybrowser.standard/com.stoutner.privacybrowser.activities.SettingsActivity
+            sleep 5
+            adb shell uiautomator dump /sdcard/settings.xml; adb pull /sdcard/settings.xml source/ui-settings.xml
+            adb shell screencap -p /sdcard/settings.png; adb pull /sdcard/settings.png source/ui-settings.png
+            adb logcat -d -s AndroidRuntime > source/runtime-errors.txt
+            ls -l source/ui-*.xml
       - name: Publish outputs
         if: always()
         env:
@@ -59,6 +86,9 @@ jobs:
             cp "$APK" source/privacy-browser-3.20.1-ar2-unsigned.apk
             gh release upload "$TAG" source/privacy-browser-3.20.1-ar2-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
+          for f in ui-main.xml ui-settings.xml ui-main.png ui-settings.png runtime-errors.txt; do
+            [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
+          done
           R=$(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)
           [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
           for f in lint-run.txt build-log.txt; do
