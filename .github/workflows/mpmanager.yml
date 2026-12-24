@@ -27,6 +27,9 @@ jobs:
           unzip -q mp-manager-1.1.4-ar4-source.zip -d source
           test -d source/MP-Manager-1.1.4-ar4
           chmod +x source/MP-Manager-1.1.4-ar4/gradlew
+          # some unit tests walk up to the repo root looking for .git; the source
+          # archive has none, so give the unpacked tree its own marker
+          git init -q source/MP-Manager-1.1.4-ar4
           echo "gradlew bytes: $(wc -c < source/MP-Manager-1.1.4-ar4/gradlew)"
           echo "wrapper jar bytes: $(wc -c < source/MP-Manager-1.1.4-ar4/gradle/wrapper/gradle-wrapper.jar)"
       - name: Set up Android SDK, NDK and CMake
