@@ -19,7 +19,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l tensorims-4.0.5-a12-source.zip
-          echo "45ac59ecf8ea5234dd367a373a391ebbb720ab42e09be19d86ed3a7b4bd43910  tensorims-4.0.5-a12-source.zip" | sha256sum -c -
+          echo "f0d50a1a160395ca0eea5f48480be1120eeee779fe4e749122586e2063b6c5a5  tensorims-4.0.5-a12-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q tensorims-4.0.5-a12-source.zip -d source
           chmod +x source/gradlew
@@ -33,10 +33,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
       - name: Build unsigned release APK
         working-directory: source
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon assembleTensorRelease -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../build-log.txt
-          tail -40 ../build-log.txt
+        run: ./gradlew --no-daemon assembleTensorRelease -Dorg.gradle.jvmargs="-Xmx4g"
       - name: Publish the APK
         if: always()
         env:
@@ -52,6 +49,5 @@ jobs:
             cp "$APK" source/TensorIMS-4.0.5-a12-unsigned.apk
             gh release upload "$TAG" source/TensorIMS-4.0.5-a12-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
-          [ -f build-log.txt ] && tail -c 60000 build-log.txt > source/build-log-tail.txt && gh release upload "$TAG" source/build-log-tail.txt --repo "${{ github.repository }}" --clobber || true
           R=$(find source/app/build/reports -name 'lint-results*.txt' 2>/dev/null | head -1)
           [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
