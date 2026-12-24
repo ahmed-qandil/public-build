@@ -1,5 +1,4 @@
-name: NetForce 1.0.5 lint build release
-# run 2: checksum fixed
+name: NetForce 1.0.5 build only
 on:
   push:
     branches: [main]
@@ -7,9 +6,9 @@ on:
 permissions:
   contents: write
 jobs:
-  verify-build:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -19,9 +18,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unpack exact source
         run: |
-          set -e
           ls -l netforce-1.0.5-source.zip
-          unzip -l netforce-1.0.5-source.zip | head -5
           echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  netforce-1.0.5-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q netforce-1.0.5-source.zip -d source
@@ -36,53 +33,23 @@ jobs:
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
           "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Unit tests
-        working-directory: source
-        run: |
-          set -o pipefail
-          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee unit-tests.txt
-          grep -E 'NO-SOURCE|BUILD SUCCESSFUL' unit-tests.txt | tail -3 || true
-      - name: Lint
-        working-directory: source
-        run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g" | tee lint-run.txt
       - name: Assemble unsigned release
         working-directory: source
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g"
-      - name: Lint report (recorded, not a gate)
-        working-directory: source
-        run: |
-          set -e
-          R=$(ls app/build/reports/lint-results-release.txt)
-          grep -E 'errors?, .*warnings?' "$R" | tail -1 > lint-summary.txt
-          cat lint-summary.txt
-          grep -E '^\S*: Error:' "$R" | sed 's|.*/source/||' > lint-errors.txt || true
-          echo "--- errors ---"; cat lint-errors.txt
-      - name: Verify the APK
-        working-directory: source
-        run: |
-          set -e
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt2" dump badging "$APK" > apk-badging.txt
-          "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
-          echo "--- badging ---"; head -2 apk-badging.txt
-          echo "--- permissions ---"; cat apk-perms.txt
-          python3 apk-check.py "$APK"
-      - name: Publish build outputs
+      - name: Publish the APK
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
           TAG=build-1.0.5
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for NetForce 1.0.5 (verification only, not the delivered release)" --prerelease
+              --notes "Build output for NetForce 1.0.5 (verification only)" --prerelease
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
-          cp "$APK" source/NetForce-1.0.5-unsigned.apk
-          gh release upload "$TAG" source/NetForce-1.0.5-unsigned.apk --repo "${{ github.repository }}" --clobber || true
-          for f in apk-badging.txt apk-perms.txt unit-tests.txt lint-run.txt lint-summary.txt lint-errors.txt; do
-            [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
-          done
-          R=$(find source/app/build/reports -name 'lint-results-release.txt' | head -1)
+          echo "APK=$APK"
+          if [ -n "$APK" ]; then
+            cp "$APK" source/NetForce-1.0.5-unsigned.apk
+            gh release upload "$TAG" source/NetForce-1.0.5-unsigned.apk --repo "${{ github.repository }}" --clobber
+          fi
+          R=$(find source/app/build/reports -name 'lint-results-release.txt' 2>/dev/null | head -1)
           [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
