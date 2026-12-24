@@ -1,8 +1,8 @@
-name: openhub-ar4
+name: openhub-ar5
 on:
   push:
     paths:
-      - 'openhub-3.19.0-ar4-source.zip'
+      - 'openhub-3.19.0-ar5-source.zip'
       - 'openhub-verify.py'
       - '.github/workflows/openhub.yml'
   workflow_dispatch:
@@ -22,10 +22,10 @@ jobs:
       - name: Unpack exact source
         run: |
           set -euo pipefail
-          ls -l openhub-3.19.0-ar4-source.zip
-          echo "47a9157e29acbe30fc98d59cc6a0d9bb3bc108453c0e30672c896b5623cd7709  openhub-3.19.0-ar4-source.zip" | sha256sum -c -
+          ls -l openhub-3.19.0-ar5-source.zip
+          echo "615ea48ab3bf2d4f62aa9aa9213c50d7b3f82f74ae0075e69c84ca74158f061e  openhub-3.19.0-ar5-source.zip" | sha256sum -c -
           mkdir -p source
-          unzip -q openhub-3.19.0-ar4-source.zip -d source
+          unzip -q openhub-3.19.0-ar5-source.zip -d source
           test -d source/openhub-arabic
           chmod +x source/openhub-arabic/gradlew
           echo "gradlew bytes: $(wc -c < source/openhub-arabic/gradlew)"
@@ -64,8 +64,8 @@ jobs:
           echo "AAPT2=$AAPT2"
           "$AAPT2" dump badging "$APK" > /tmp/badging.txt
           grep -E "^package:|^native-code:|^locales:" /tmp/badging.txt | head -5
-          grep -q "versionCode='323'" /tmp/badging.txt
-          grep -q "versionName='3.19.0-ar4'" /tmp/badging.txt
+          grep -q "versionCode='324'" /tmp/badging.txt
+          grep -q "versionName='3.19.0-ar5'" /tmp/badging.txt
           grep -q "package: name='app.ahmed.openhub'" /tmp/badging.txt
           if unzip -l "$APK" | grep -q " lib/"; then
             grep -E "^native-code:" /tmp/badging.txt | grep -q "arm64-v8a"
@@ -76,13 +76,13 @@ jobs:
           fi
           grep -oE "'--_--'|'[a-z]{2,3}(-[A-Za-z0-9]+)?'" <(grep -E "^locales:" /tmp/badging.txt) | tr -d "'" | sort -u > /tmp/locs.txt || true
           echo "locales in the APK: $(tr '\n' ' ' < /tmp/locs.txt)"
-          grep -qx "ar" /tmp/locs.txt
-          echo "Arabic is in the APK (English is the default, --_--)"
-          BASE="--_-- af am ar as az be bg bn bs ca cs da de el en-AU en-CA en-GB en-IN en-XC es es-419 es-US et eu fa fi fr fr-CA gl gu hi hr hu hy in is it iw ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my nb ne nl or pa pl pt pt-BR pt-PT ro ru si sk sl sq sr sr-Latn sv sw ta te th tl tr uk ur uz vi zh-CN zh-HK zh-TW zu"
-          echo "$BASE" | tr ' ' '\n' | sort -u > /tmp/locs-base.txt
-          NEW=$(comm -13 /tmp/locs-base.txt /tmp/locs.txt || true)
-          if [ -n "$NEW" ]; then echo "::error::locales that ar3 did not have: $NEW"; exit 1; fi
-          echo "locale set identical to the published ar3 (library resources included)"
+          printf '%s\n' ar en "--_--" | sort > /tmp/locs-want.txt
+          if ! diff -q /tmp/locs-want.txt /tmp/locs.txt >/dev/null; then
+            echo "::error::locales are not exactly ar + en + default"
+            diff /tmp/locs-want.txt /tmp/locs.txt || true
+            exit 1
+          fi
+          echo "languages: Arabic and English only, nothing from the libraries"
           "$AAPT2" dump resources "$APK" > /tmp/res.txt
           for k in login_in_browser login_in_browser_desc login_in_browser_token oauth_tip oauth_tip_no_app oauth_no_code oauth_state_mismatch device_login_title device_login_message device_open_with_code device_open_plain device_open_plain_desc device_open_browser_desc device_open_failed device_expired device_denied device_copy_code device_copy_code_desc device_copied device_copy_failed device_status_requesting device_status_waiting device_status_approved device_status_network; do
             if grep -qE "string/$k( |$)" /tmp/res.txt; then echo "::error::removed string still in APK: $k"; exit 1; fi
@@ -108,7 +108,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: openhub-ar4-out
+          name: openhub-ar5-out
           path: |
             source/openhub-arabic/app/build/outputs/**/*.apk
             source/openhub-arabic/app/build/reports/lint-results-*.txt
@@ -126,13 +126,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG=build-openhub-3.19.0-ar4
+          TAG=build-openhub-3.19.0-ar5
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
-            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes "OpenHub 3.19.0-ar4 build outputs (verification only)" --prerelease
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes "OpenHub 3.19.0-ar5 build outputs (verification only)" --prerelease
           APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
           if [ -n "$APK" ]; then
-            cp "$APK" source/OpenHub-3.19.0-ar4-universal-unsigned.apk
-            gh release upload "$TAG" source/OpenHub-3.19.0-ar4-universal-unsigned.apk --repo "${{ github.repository }}" --clobber
+            cp "$APK" source/OpenHub-3.19.0-ar5-universal-unsigned.apk
+            gh release upload "$TAG" source/OpenHub-3.19.0-ar5-universal-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
           for f in badging.txt res.txt manifest.txt; do
             [ -f "/tmp/$f" ] && cp "/tmp/$f" "source/$f" && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber
