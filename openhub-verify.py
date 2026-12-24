@@ -182,9 +182,9 @@ def check_apk(path, aapt, aapt2):
         m = re.search(pattern, out)
         print('  INFO  %s: %s' % (label, m.group(1) if m else '?'))
     m = re.search(r"versionCode='([^']+)'", out)
-    (ok if m and m.group(1) == '323' else bad)('versionCode is 323')
+    (ok if m and m.group(1) == '324' else bad)('versionCode is 323')
     m = re.search(r"versionName='([^']+)'", out)
-    (ok if m and m.group(1) == '3.19.0-ar4' else bad)('versionName is 3.19.0-ar4')
+    (ok if m and m.group(1) == '3.19.0-ar5' else bad)('versionName is 3.19.0-ar4')
     m = re.search(r"locales: (.*)", out)
     locales = set((m.group(1) if m else '').replace("'", ' ').split())
     # English is the default resources (aapt lists it as --_--), Arabic as a locale
