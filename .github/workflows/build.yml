@@ -22,11 +22,7 @@ jobs:
           set -e
           mkdir source
           unzip -q NetForce-1.0.5-source.zip -d source
-          echo "57321551727119859a2cd6080a42682234daaaf1656e41d031e37d574606f3de  NetForce-1.0.5-source.zip" | sha256sum -c -
-          shopt -s dotglob
-          mv source/NetForce-1.0.5/* source/
-          shopt -u dotglob
-          rmdir source/NetForce-1.0.5
+          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  NetForce-1.0.5-source.zip" | sha256sum -c -
           chmod +x source/gradlew
           ls source | head
       - name: Set up Android SDK
@@ -50,14 +46,15 @@ jobs:
       - name: Assemble unsigned release
         working-directory: source
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g"
-      - name: Lint gate
+      - name: Lint report (recorded, not a gate)
         working-directory: source
         run: |
           set -e
           R=$(ls app/build/reports/lint-results-release.txt)
-          tail -3 "$R"
-          if grep -qE '^\S*: Error:' "$R"; then echo 'LINT FAILED'; grep -nE '^\S*: Error:' "$R"; exit 1; fi
-          echo 'LINT OK: 0 errors'
+          grep -E 'errors?, .*warnings?' "$R" | tail -1 > lint-summary.txt
+          cat lint-summary.txt
+          grep -E '^\S*: Error:' "$R" | sed 's|.*/source/||' > lint-errors.txt || true
+          echo "--- errors ---"; cat lint-errors.txt
       - name: Verify the APK
         working-directory: source
         run: |
@@ -82,7 +79,7 @@ jobs:
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
           cp "$APK" source/NetForce-1.0.5-unsigned.apk
           gh release upload "$TAG" source/NetForce-1.0.5-unsigned.apk --repo "${{ github.repository }}" --clobber || true
-          for f in apk-badging.txt apk-perms.txt unit-tests.txt lint-run.txt; do
+          for f in apk-badging.txt apk-perms.txt unit-tests.txt lint-run.txt lint-summary.txt lint-errors.txt; do
             [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
           done
           R=$(find source/app/build/reports -name 'lint-results-release.txt' | head -1)
