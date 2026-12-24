@@ -35,7 +35,9 @@ jobs:
           "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Unit tests
         working-directory: source
-        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+        run: |
+          ./gradlew :app:tasks --all --console=plain 2>/dev/null | grep -iE '^(test|lint)' || true
+          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
       - name: Lint
         working-directory: source
         run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
