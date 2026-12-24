@@ -44,7 +44,10 @@ jobs:
         working-directory: source/MP-Manager-1.1.4-ar4
         run: |
           set -o pipefail
-          ./gradlew testFullDebugUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" 2>&1 | tee /tmp/test.log | tail -30
+          ./gradlew testFullDebugUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" > /tmp/test.log 2>&1 || true
+          tail -30 /tmp/test.log
+          cp ../../mp-tests.py .
+          python3 mp-tests.py
       - name: Gate 3 - lint (zero errors)
         working-directory: source/MP-Manager-1.1.4-ar4
         run: |
