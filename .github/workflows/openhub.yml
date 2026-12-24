@@ -98,9 +98,11 @@ jobs:
       - name: Gate 7 - verify the APK against the tree
         run: |
           set -euo pipefail
-          APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
+          APK=$(find "$PWD/source/openhub-arabic/app/build/outputs/apk" -name '*.apk' | head -1)
+          echo "APK=$APK"
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
-          cd source/openhub-arabic && python3 ../../openhub-verify.py --source . --apk "$APK" --aapt2 "$AAPT2"
+          cd source/openhub-arabic
+          python3 ../../openhub-verify.py --source . --apk "$APK" --aapt2 "$AAPT2"
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
