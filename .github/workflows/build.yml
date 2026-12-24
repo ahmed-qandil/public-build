@@ -20,7 +20,10 @@ jobs:
           mkdir source
           unzip -q zipxtract-7.2-ar2-source.zip -d source
           echo "f132d3630d0901432bc8089cc9314c2b9736b52ada9699dd16343a753a4fa21e  zipxtract-7.2-ar2-source.zip" | sha256sum -c -
+          mv source/zipxtract-7.2-ar2/* source/
+          rmdir source/zipxtract-7.2-ar2
           chmod +x source/gradlew
+          ls source | head
       - name: Install Android components
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
