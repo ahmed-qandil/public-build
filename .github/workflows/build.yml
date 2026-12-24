@@ -21,8 +21,9 @@ jobs:
         run: |
           set -e
           mkdir source
-          unzip -q netforce-1.0.5-source.zip -d source
-          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  netforce-1.0.5-source.zip" | sha256sum -c -
+          unzip -q NetForce-1.0.5-source.zip -d source
+          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  NetForce-1.0.5-source.zip" | sha256sum -c -
+          chmod +x source/gradlew
           chmod +x source/gradlew
           ls source | head
       - name: Set up Android SDK
