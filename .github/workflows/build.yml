@@ -1,5 +1,4 @@
 name: TensorIMS 4.0.5-a12 build
-# rerun after the source landed
 on:
   push:
     branches: [main]
@@ -24,6 +23,13 @@ jobs:
           mkdir -p source
           unzip -q tensorims-4.0.5-a12-source.zip -d source
           chmod +x source/gradlew
+          cd source
+          git init -q
+          git add -A
+          git -c user.email=ci@local -c user.name=ci commit -qm "TensorIMS 4.0.5-a12 source"
+          git rev-list HEAD --count
+          git rev-parse --short=8 HEAD
+          cd ..
           ls source | head
       - name: Install Android SDK components
         run: |
