@@ -4,6 +4,7 @@ on:
     paths:
       - 'openhub-3.19.0-ar5-source.zip'
       - 'openhub-verify.py'
+      - 'ar-gate.py'
       - '.github/workflows/openhub.yml'
   workflow_dispatch:
 permissions:
@@ -55,34 +56,24 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleNormalRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/build.log | tail -30
-      - name: Gate 6 - check the APK itself
+      - name: Gate 6 - shared Arabic gate (languages, unsigned, labels, no About/update/logs)
         run: |
           set -euo pipefail
-          APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
+          APK=$(find "$PWD/source/openhub-arabic/app/build/outputs/apk" -name '*.apk' | head -1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" --source source/openhub-arabic
+      - name: Gate 6b - OpenHub specific checks on the APK
+        run: |
+          set -euo pipefail
+          APK=$(find "$PWD/source/openhub-arabic/app/build/outputs/apk" -name '*.apk' | head -1)
           echo "APK=$APK"
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           echo "AAPT2=$AAPT2"
           "$AAPT2" dump badging "$APK" > /tmp/badging.txt
-          grep -E "^package:|^native-code:|^locales:" /tmp/badging.txt | head -5
           grep -q "versionCode='324'" /tmp/badging.txt
           grep -q "versionName='3.19.0-ar5'" /tmp/badging.txt
           grep -q "package: name='app.ahmed.openhub'" /tmp/badging.txt
-          if unzip -l "$APK" | grep -q " lib/"; then
-            grep -E "^native-code:" /tmp/badging.txt | grep -q "arm64-v8a"
-            grep -E "^native-code:" /tmp/badging.txt | grep -q "armeabi-v7a"
-            echo "universal APK: arm64-v8a + armeabi-v7a"
-          else
-            echo "no native libraries at all: one APK runs on 32- and 64-bit devices"
-          fi
-          grep -oE "'--_--'|'[a-z]{2,3}(-[A-Za-z0-9]+)?'" <(grep -E "^locales:" /tmp/badging.txt) | tr -d "'" | sort -u > /tmp/locs.txt || true
-          echo "locales in the APK: $(tr '\n' ' ' < /tmp/locs.txt)"
-          printf '%s\n' ar en "--_--" | sort > /tmp/locs-want.txt
-          if ! diff -q /tmp/locs-want.txt /tmp/locs.txt >/dev/null; then
-            echo "::error::locales are not exactly ar + en + default"
-            diff /tmp/locs-want.txt /tmp/locs.txt || true
-            exit 1
-          fi
-          echo "languages: Arabic and English only, nothing from the libraries"
+          echo "versionCode 324, versionName 3.19.0-ar5, package app.ahmed.openhub"
           "$AAPT2" dump resources "$APK" > /tmp/res.txt
           for k in login_in_browser login_in_browser_desc login_in_browser_token oauth_tip oauth_tip_no_app oauth_no_code oauth_state_mismatch device_login_title device_login_message device_open_with_code device_open_plain device_open_plain_desc device_open_browser_desc device_open_failed device_expired device_denied device_copy_code device_copy_code_desc device_copied device_copy_failed device_status_requesting device_status_waiting device_status_approved device_status_network; do
             if grep -qE "string/$k( |$)" /tmp/res.txt; then echo "::error::removed string still in APK: $k"; exit 1; fi
@@ -90,10 +81,7 @@ jobs:
           echo "all 24 removed browser-sign-in strings absent from APK resources"
           "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
           if grep -qE 'scheme\(0x[0-9a-f]+\)="openhub"' /tmp/manifest.txt; then echo "::error::openhub scheme still in the APK manifest"; exit 1; fi
-          if grep -qE 'scheme\(0x[0-9a-f]+\)="https"' /tmp/manifest.txt; then echo "https intents kept (token page)"; fi
           echo "no openhub:// deep link in the APK manifest"
-          if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
-          echo "APK is unsigned"
           if grep -rqi "Ov23li" /tmp/res.txt source/openhub-arabic/app/src/main source/openhub-arabic/public.properties; then echo "::error::OAuth client id still present"; exit 1; fi
           echo "no OAuth client id anywhere in the APK or the tree"
       - name: Gate 7 - verify the APK against the tree

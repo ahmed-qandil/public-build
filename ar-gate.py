@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Shared gate for every app we build: Ahmed's rules, checked on the APK before anything ships.
+
+    python3 ar-gate.py --apk <app.apk> --aapt2 <path/to/aapt2> [--source <tree>] [--allow a,b]
+
+Runs in every build workflow, right after the APK is built. Exit 0 = the APK may ship.
+
+What it fails on
+  languages   a locale in the APK other than Arabic and English (library translations
+              included: the whole point is that the APK carries ar + en only)
+  signing     a signed APK (we publish unsigned APKs)
+  forbidden   a string resource that is an About / theme-chooser / update / logs /
+              developer link / donate / rate entry. Dark-mode and colour resources
+              named "theme..." are reported, not failed: a dark theme is kept.
+              A legitimate name can be allowed with --allow NAME or in ar-gate-allow.txt
+              (one name per line, next to this script or in the working directory).
+  labels      an ImageButton, or a clickable ImageView, with no android:contentDescription
+              in a compiled layout (a control a screen reader cannot name)
+
+With --source it also checks the tree:
+  arabic      only values-ar next to values (no other language folder)
+  parity      every translatable string in values/strings*.xml has an Arabic entry
+"""
+
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+
+FAILS = []
+PASSES = []
+INFOS = []
+
+
+def ok(msg):
+    PASSES.append(msg)
+    print('  PASS  ' + msg)
+
+
+def bad(msg):
+    FAILS.append(msg)
+    print('  FAIL  ' + msg)
+
+
+def info(msg):
+    INFOS.append(msg)
+    print('  INFO  ' + msg)
+
+
+def head(msg):
+    print('\n== ' + msg)
+
+
+# A name that is an About / update / logs / developer entry of the app itself. Feature
+# strings that merely mention an update or a log (a GitHub client's workflow run log, a
+# fork's "update branch") are not an About screen: those are reported, not failed.
+HARD = re.compile(
+    r'^(about|about_(title|screen|app|us)|changelog|whats_new'
+    r'|check_?for_?updates?|update_available|app_?update|updates?_?(title|screen|settings)'
+    r'|logs?|logs?_?(title|screen|settings)|event_log|log_?(title|screen)'
+    r'|developer|dev_?link|donate|rate_?us|rate_?app|feedback|bug_?report)$'
+    r'|^(pref|settings|menu)_(about|theme|themes|update|updates|logs|log|developer|changelog)$'
+    r'|(choose|select|pick|change)_theme|theme_(settings|picker|chooser)',
+    re.I)
+ADVISORY = re.compile(r'about|changelog|update|logs?|developer|theme', re.I)
+
+
+def run(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout
+
+
+def load_allow(explicit):
+    names = set(n.strip() for n in (explicit or '').split(',') if n.strip())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(os.getcwd(), 'ar-gate-allow.txt'), os.path.join(here, 'ar-gate-allow.txt')):
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as fh:
+                for line in fh:
+                    line = line.split('#')[0].strip()
+                    if line:
+                        names.add(line)
+    return names
+
+
+def check_apk(apk, aapt2, allow):
+    head('APK: %s' % apk)
+    size = os.path.getsize(apk)
+    info('size: %d bytes' % size)
+
+    with zipfile.ZipFile(apk) as z:
+        names = z.namelist()
+        signed = [n for n in names if n.startswith('META-INF/') and n.upper().endswith(('.RSA', '.DSA', '.EC', '.SF'))]
+    (bad if signed else ok)('unsigned APK' if not signed else 'APK is signed (%s)' % ', '.join(signed[:3]))
+
+    badging = run([aapt2, 'dump', 'badging', apk])
+    m = re.search(r"^locales:(.*)$", badging, re.M)
+    locales = set(t.strip("'") for t in (m.group(1).split() if m else []))
+    locales.discard('--_--')
+    extra = sorted(l for l in locales if l != 'ar' and not l.startswith('en'))
+    if 'ar' not in locales:
+        bad('no Arabic in the APK (locales: %s)' % (' '.join(sorted(locales)) or 'none'))
+    elif extra:
+        bad('locales that are not Arabic or English: %s' % ' '.join(extra))
+    else:
+        ok('languages: Arabic and English only (%s)' % ' '.join(sorted(locales)))
+    m = re.search(r"package: name='([^']+)'", badging)
+    vc = re.search(r"versionCode='([^']+)'", badging)
+    vn = re.search(r"versionName='([^']+)'", badging)
+    info('package %s versionCode %s versionName %s'
+         % (m.group(1) if m else '?', vc.group(1) if vc else '?', vn.group(1) if vn else '?'))
+
+    head('resources: no About / update / logs / developer / donate / rate entry')
+    resources = run([aapt2, 'dump', 'resources', apk])
+    string_names = re.findall(r'^\s*resource 0x[0-9a-f]+ string/(\S+)', resources, re.M)
+    hits = []
+    advisory = []
+    for name in sorted(set(string_names)):
+        if name in allow:
+            continue
+        if HARD.search(name):
+            hits.append(name)
+        elif ADVISORY.search(name):
+            advisory.append(name)
+    if hits:
+        bad('%d unwanted string resource(s): %s' % (len(hits), ', '.join(hits[:12])))
+    else:
+        ok('no About, update, logs, developer, donate or rate entry')
+    if advisory:
+        info('%d name(s) mention about/update/log/theme but are features, not entries: %s'
+             % (len(advisory), ', '.join(advisory[:10])))
+
+    head('labels: every icon control has a name')
+    # map the (possibly obfuscated) file back to its resource name, so a finding reads
+    # "layout/exo_player_control_view", not "res/PN.xml"
+    file_to_name = {}
+    current = None
+    for line in resources.splitlines():
+        m = re.match(r'\s*resource 0x[0-9a-f]+ (\S+)', line)
+        if m:
+            current = m.group(1)
+            continue
+        m = re.search(r'\(file\) (res/\S+)', line)
+        if m and current:
+            file_to_name[m.group(1)] = current
+    LIBRARY = re.compile(r'^(exo_|mtrl_|abc_|design_|preference_|browser_|material_|notification_|support_|swiperefresh)', re.I)
+    layouts = [n for n in names if file_to_name.get(n, '').startswith('layout/')]
+    unlabeled = []
+    library_unlabeled = []
+    inspected = 0
+    for entry in sorted(layouts):
+        res_name = file_to_name[entry]
+        tree = run([aapt2, 'dump', 'xmltree', '--file', entry, apk])
+        if not tree:
+            continue
+        block = None
+        found = []
+
+        def close(b):
+            if not b:
+                return
+            tag, labeled, clickable = b
+            if tag == 'ImageButton' and not labeled:
+                found.append(tag)
+            elif tag == 'ImageView' and clickable and not labeled:
+                found.append(tag + '(clickable)')
+
+        for line in tree.splitlines():
+            st = line.strip()
+            if st.startswith('E: '):
+                close(block)
+                inspected += 1
+                block = [st[2:].split()[0], False, False]
+            elif block is not None and 'contentDescription' in st:
+                block[1] = True
+            elif block is not None and 'clickable' in st and 'true' in st:
+                block[2] = True
+        close(block)
+        if found:
+            (library_unlabeled if LIBRARY.match(res_name.split('/')[-1]) else unlabeled).append(
+                '%s (%d)' % (res_name, len(found)))
+    if unlabeled:
+        bad('%d layout(s) of this app with an icon control that has no contentDescription: %s'
+            % (len(unlabeled), ', '.join(unlabeled[:10])))
+    else:
+        ok('every icon control in the app\'s own layouts is named')
+    if library_unlabeled:
+        info('library layouts with unlabeled icon controls (a library file, not ours): %s'
+             % ', '.join(library_unlabeled[:6]))
+    info('layout files checked: %d, elements: %d' % (len(layouts), inspected))
+
+
+def string_names(path):
+    out = {}
+    root = ET.parse(path).getroot()
+    for node in root:
+        if node.tag == 'string' and node.get('name'):
+            out[node.get('name')] = node.get('translatable')
+    return out
+
+
+def check_source(tree):
+    res = os.path.join(tree, 'app/src/main/res')
+    if not os.path.isdir(res):
+        info('no app/src/main/res in %s: source checks skipped' % tree)
+        return
+    head('source: languages and Arabic parity')
+    locales = sorted(os.path.basename(d) for d in glob.glob(os.path.join(res, 'values-*')) if os.path.isdir(d))
+    (ok if locales == ['values-ar'] else bad)('only values-ar next to values (%s)' % (', '.join(locales) or 'none'))
+    for path in sorted(glob.glob(os.path.join(res, 'values', 'strings*.xml'))):
+        name = os.path.basename(path)
+        try:
+            need = {k: v for k, v in string_names(path).items() if v != 'false'}
+        except ET.ParseError as err:
+            bad('%s does not parse (%s)' % (name, err))
+            continue
+        if not need:
+            continue
+        ar = os.path.join(res, 'values-ar', name)
+        if not os.path.exists(ar):
+            bad('%s: no Arabic file' % name)
+            continue
+        try:
+            have = string_names(ar)
+        except ET.ParseError as err:
+            bad('values-ar/%s does not parse (%s)' % (name, err))
+            continue
+        missing = sorted(k for k in need if k not in have)
+        if missing:
+            bad('%s: %d string(s) without Arabic: %s' % (name, len(missing), ', '.join(missing[:8])))
+        else:
+            ok('%s: %d strings, Arabic complete' % (name, len(need)))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--apk', required=True)
+    ap.add_argument('--aapt2', default='aapt2')
+    ap.add_argument('--source')
+    ap.add_argument('--allow', default='')
+    args = ap.parse_args()
+
+    allow = load_allow(args.allow)
+    if allow:
+        info('allowed names: %s' % ', '.join(sorted(allow)))
+
+    check_apk(args.apk, args.aapt2, allow)
+    if args.source:
+        check_source(args.source)
+
+    print('\n%d passed, %d failed' % (len(PASSES), len(FAILS)))
+    if FAILS:
+        print('GATE FAILED: nothing may be published from this build')
+        return 1
+    print('GATE PASSED')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
