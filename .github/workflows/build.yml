@@ -27,13 +27,15 @@ jobs:
           rmdir source/aShell-0.33-ar3
           chmod +x source/gradlew
           ls source | head
-      - name: Install Android components
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Show the SDK the build will use
         run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
-          test -x "$SDKM"
-          "$SDKM" --version
-          "$SDKM" 'platforms;android-37' 'build-tools;37.0.0'
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
       - name: Source audits
         working-directory: source
         run: |
@@ -57,7 +59,7 @@ jobs:
           set -e
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "APK=$APK"
-          BT="$ANDROID_HOME/build-tools/37.0.0"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging "$APK" > apk-badging.txt
           "$BT/aapt2" dump configurations "$APK" > apk-configs.txt
           "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
@@ -80,7 +82,7 @@ jobs:
         run: |
           set -e
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          python3 apk-verify.py "$APK" --aapt2 "$ANDROID_HOME/build-tools/37.0.0/aapt2" | tee apk-verify.txt
+          python3 apk-verify.py "$APK" --aapt2 "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/aapt2" | tee apk-verify.txt
       - name: Publish build outputs
         if: always()
         env:
