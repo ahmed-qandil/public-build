@@ -1,4 +1,4 @@
-name: Shizuku 14.0.47-ar1 lint test release
+name: ZipXtract 7.2-ar2 lint test release
 on:
   push:
     branches: [main]
@@ -15,11 +15,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Unpack exact custom source
+      - name: Unpack exact source
         run: |
           mkdir source
-          unzip -q 14-shizuku-14.0.47-ar1-source.zip -d source
-          echo "1c932036656fa62c2ef9c7c2b99905ccfb7bf13887a637a74f36f810639b8084  14-shizuku-14.0.47-ar1-source.zip" | sha256sum -c -
+          unzip -q zipxtract-7.2-ar2-source.zip -d source
+          echo "f132d3630d0901432bc8089cc9314c2b9736b52ada9699dd16343a753a4fa21e  zipxtract-7.2-ar2-source.zip" | sha256sum -c -
           chmod +x source/gradlew
       - name: Install Android components
         run: |
@@ -27,79 +27,59 @@ jobs:
           [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
           test -x "$SDKM"
           "$SDKM" --version
-          "$SDKM" 'platforms;android-36' 'build-tools;37.0.0' 'ndk;29.0.14206865' 'cmake;3.31.6'
-      - name: Configure unsigned release
-        run: |
-          cat > /tmp/unsigned.init.gradle <<'INIT'
-          allprojects { project ->
-            project.afterEvaluate {
-              project.plugins.withId('com.android.application') {
-                project.android.buildTypes.release.signingConfig = null
-              }
-            }
-          }
-          INIT
-      - name: Compile tests lint and unsigned release
+          "$SDKM" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Unit tests
+        working-directory: source
+        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+      - name: Lint
+        working-directory: source
+        run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+      - name: Assemble unsigned release
+        working-directory: source
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+      - name: Inspect the release
         working-directory: source
         run: |
-          python3 ci/audit-custom-source.py
-          ./gradlew :manager:testReleaseUnitTest --no-daemon --no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" --stacktrace -I /tmp/unsigned.init.gradle
-          ./gradlew :manager:lintRelease --no-daemon --no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" --stacktrace -I /tmp/unsigned.init.gradle
-          ./gradlew :manager:assembleRelease --no-daemon --no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" --stacktrace -I /tmp/unsigned.init.gradle
-      - name: Audit unsigned universal release
-        working-directory: source
-        run: |
-          python3 ci/audit-release.py
-          APK=$(find manager/build/outputs/apk/release -name '*.apk' | head -1)
-          if "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$APK"; then
-            echo 'ERROR: delivered release is signed'
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" > apk-badging.txt
-      - name: Prepare verification-only signed copy
-        run: |
-          mkdir -p /tmp/verify
-          cp source/manager/build/outputs/apk/release/*.apk /tmp/verify/test-signed-copy.apk
-          keytool -genkeypair -keystore /tmp/verify/verify.jks -alias verify -keyalg RSA -keysize 2048 -validity 1 -storepass verify123 -keypass verify123 -dname 'CN=UI verification only'
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks /tmp/verify/verify.jks --ks-pass pass:verify123 /tmp/verify/test-signed-copy.apk
-      - name: Enable emulator KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Capture actual Arabic release UI
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          profile: pixel_6
-          force-avd-creation: true
-          script: python3 source/ci/capture-ui.py
-      - name: Publish build outputs to a build release
+          set -e
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "APK=$APK"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/aapt2" dump badging "$APK" > apk-badging.txt
+          "$BT/aapt2" dump configurations "$APK" > apk-configs.txt
+          "$BT/aapt2" dump permissions "$APK" > apk-perms.txt
+          grep -E '^[a-z]{2}(-r[A-Z]{2})?$' apk-configs.txt | sort -u > locales.txt || true
+          echo "--- locales ---"; cat locales.txt
+          echo "--- permissions ---"; cat apk-perms.txt
+          if "$BT/apksigner" verify "$APK"; then echo 'ERROR: the delivered release is signed'; exit 1; fi
+          echo 'unsigned: ok'
+          ls app/build/reports/ 2>/dev/null || true
+      - name: Publish build outputs
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=build-14.0.47-ar1
+          TAG=build-7.2-ar2
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for 14.0.47-ar1 (verification only, not the delivered release)" --prerelease
-          APK=$(ls source/manager/build/outputs/apk/release/*.apk | head -1)
-          (cd shots && zip -q -r /tmp/shots.zip .) || true
-          gh release upload "$TAG" "$APK" source/apk-badging.txt source/release-audit.json /tmp/shots.zip \
-            --repo "${{ github.repository }}" --clobber
-      - name: Upload diagnostics and outputs
+              --notes "Build outputs for ZipXtract 7.2-ar2 (verification only, not the delivered release)" --prerelease
+          APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
+          gh release upload "$TAG" "$APK" source/apk-badging.txt source/apk-configs.txt source/apk-perms.txt source/locales.txt --repo "${{ github.repository }}" --clobber || true
+          if [ -f source/app/build/reports/lint-results-release.txt ]; then
+            gh release upload "$TAG" source/app/build/reports/lint-results-release.txt --repo "${{ github.repository }}" --clobber || true
+          fi
+          if [ -d source/app/build/reports/tests ]; then
+            (cd source/app/build/reports && zip -q -r /tmp/test-reports.zip tests) || true
+            gh release upload "$TAG" /tmp/test-reports.zip --repo "${{ github.repository }}" --clobber || true
+          fi
+      - name: Upload diagnostics
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: shizuku-review-outputs
+          name: zipxtract-review-outputs
           retention-days: 2
           path: |
-            source/manager/build/reports/
-            source/manager/build/outputs/apk/release/
-            source/manager/build/test-results/
-            source/release-audit.json
-            source/apk-badging.txt
-            shots/
+            source/app/build/reports/
+            source/app/build/test-results/
+            source/app/build/outputs/apk/release/
