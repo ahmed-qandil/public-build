@@ -1,0 +1,137 @@
+name: openhub-ar4
+on:
+  push:
+    paths:
+      - 'openhub-3.19.0-ar4-source.zip'
+      - '.github/workflows/openhub.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unpack exact source
+        run: |
+          set -euo pipefail
+          ls -l openhub-3.19.0-ar4-source.zip
+          echo "47a9157e29acbe30fc98d59cc6a0d9bb3bc108453c0e30672c896b5623cd7709  openhub-3.19.0-ar4-source.zip" | sha256sum -c -
+          mkdir -p source
+          unzip -q openhub-3.19.0-ar4-source.zip -d source
+          test -d source/openhub-arabic
+          chmod +x source/openhub-arabic/gradlew
+          echo "gradlew bytes: $(wc -c < source/openhub-arabic/gradlew)"
+          echo "wrapper jar bytes: $(wc -c < source/openhub-arabic/gradle/wrapper/gradle-wrapper.jar)"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37
+      - name: Gate 1 - strings and labels audit
+        working-directory: source/openhub-arabic
+        run: python3 ci/audit-strings-and-labels.py
+      - name: Gate 2 - verify source changes
+        working-directory: source/openhub-arabic
+        run: python3 ../openhub-verify.py --source .
+      - name: Gate 3 - unit tests
+        working-directory: source/openhub-arabic
+        run: |
+          set -o pipefail
+          ./gradlew testNormalDebugUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/test.log | tail -30
+      - name: Gate 4 - lint (zero errors required)
+        working-directory: source/openhub-arabic
+        run: |
+          set -o pipefail
+          ./gradlew lintNormalRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/lint.log | tail -30
+      - name: Gate 5 - build release APK
+        working-directory: source/openhub-arabic
+        run: |
+          set -o pipefail
+          ./gradlew assembleNormalRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/build.log | tail -30
+      - name: Gate 6 - check the APK itself
+        run: |
+          set -euo pipefail
+          APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK=$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          echo "AAPT2=$AAPT2"
+          "$AAPT2" dump badging "$APK" > /tmp/badging.txt
+          grep -E "^package:|^native-code:|^locales:" /tmp/badging.txt | head -5
+          grep -q "versionCode='323'" /tmp/badging.txt
+          grep -q "versionName='3.19.0-ar4'" /tmp/badging.txt
+          grep -q "package: name='app.ahmed.openhub'" /tmp/badging.txt
+          grep -E "^native-code:.*arm64-v8a.*armeabi-v7a|^native-code:.*armeabi-v7a.*arm64-v8a" /tmp/badging.txt
+          # Arabic and English only
+          LOC=$(grep -oP "(?<=^locales: ')[^']+" /tmp/badging.txt)
+          echo "locales: $LOC"
+          python3 - "$LOC" <<'PY'
+import sys
+got = set(x for x in sys.argv[1].replace("'","").split(',') if x and x != '--_--')
+extra = {x for x in got if x.split('-')[0] not in ('ar','en')}
+if extra: sys.exit("unexpected locales: %s" % sorted(extra))
+print("locales ok:", sorted(got))
+PY
+          # the 24 removed browser-sign-in strings must not exist in resources
+          "$AAPT2" dump resources "$APK" > /tmp/res.txt
+          for k in login_in_browser login_in_browser_desc login_in_browser_token oauth_tip oauth_tip_no_app oauth_no_code oauth_state_mismatch device_login_title device_login_message device_open_with_code device_open_plain device_open_plain_desc device_open_browser_desc device_open_failed device_expired device_denied device_copy_code device_copy_code_desc device_copied device_copy_failed device_status_requesting device_status_waiting device_status_approved device_status_network; do
+            if grep -qE "string/$k( |$)" /tmp/res.txt; then echo "::error::removed string still in APK: $k"; exit 1; fi
+          done
+          echo "all 24 removed strings absent from APK resources"
+          # no openhub:// deep link in the built manifest
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
+          if grep -qi "openhub://login\|\"openhub\"" /tmp/manifest.txt; then echo "::error::openhub scheme still in the APK manifest"; exit 1; fi
+          echo "no openhub scheme in the APK manifest"
+          # unsigned
+          if unzip -l "$APK" | grep -E "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
+          echo "APK is unsigned"
+          # client id/secret must not be baked in
+          if grep -qi "Ov23li" /tmp/res.txt || grep -rqi "Ov23li" source/openhub-arabic/app/src/main 2>/dev/null; then echo "::error::OAuth client id still present"; exit 1; fi
+          echo "no OAuth client id in the APK or the sources"
+      - name: Gate 7 - verify the APK against the tree
+        run: |
+          set -euo pipefail
+          APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          cd source/openhub-arabic && python3 ../openhub-verify.py --source . --apk "$APK" --aapt2 "$AAPT2"
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openhub-ar4-out
+          path: |
+            source/openhub-arabic/app/build/outputs/**/*.apk
+            source/openhub-arabic/app/build/reports/lint-results-*.txt
+            source/openhub-arabic/app/build/reports/lint-results-*.html
+            /tmp/badging.txt
+            /tmp/res.txt
+            /tmp/manifest.txt
+            /tmp/build.log
+            /tmp/lint.log
+            /tmp/test.log
+          if-no-files-found: warn
+      - name: Publish build outputs (verification only)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=build-openhub-3.19.0-ar4
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes "OpenHub 3.19.0-ar4 build outputs (verification only)" --prerelease
+          APK=$(find source/openhub-arabic/app/build/outputs/apk -name '*.apk' | head -1)
+          if [ -n "$APK" ]; then
+            cp "$APK" source/OpenHub-3.19.0-ar4-universal-unsigned.apk
+            gh release upload "$TAG" source/OpenHub-3.19.0-ar4-universal-unsigned.apk --repo "${{ github.repository }}" --clobber
+          fi
+          for f in badging.txt res.txt manifest.txt; do
+            [ -f "/tmp/$f" ] && cp "/tmp/$f" "source/$f" && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber
+          done
+          for f in build lint test; do
+            [ -f "/tmp/$f.log" ] && tail -c 80000 "/tmp/$f.log" > "source/$f.log.tail" && gh release upload "$TAG" "source/$f.log.tail" --repo "${{ github.repository }}" --clobber
+          done
