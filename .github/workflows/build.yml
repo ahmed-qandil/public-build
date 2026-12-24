@@ -19,7 +19,7 @@ jobs:
       - name: Unpack exact source
         run: |
           ls -l ui-2.0.2-ar11-source.zip
-          echo "ac6923fb2c8aa3b6f1d7f42f2ba26f244fa140b62295f3d9cee902edd0e614ad  ui-2.0.2-ar11-source.zip" | sha256sum -c -
+          echo "9ca62fc7a659554e44289693d50fa477c72f9d1151628f4376b97d2f550d5bcd  ui-2.0.2-ar11-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q ui-2.0.2-ar11-source.zip -d source
           chmod +x source/gradlew
