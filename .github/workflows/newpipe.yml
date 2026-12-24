@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'newpipe-0.29.3-ar5-source.zip'
+      - 'ar-gate.py'
       - '.github/workflows/newpipe.yml'
   workflow_dispatch:
 permissions:
@@ -37,6 +38,12 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee /tmp/build.log | tail -40
+      - name: Gate - shared Arabic gate (languages, unsigned, labels, no About/update/logs)
+        run: |
+          set -euo pipefail
+          APK=$(find "$PWD/source/app/build/outputs/apk" -name '*.apk' | head -1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" --source source
       - name: Lint (recorded)
         working-directory: source
         continue-on-error: true
@@ -56,7 +63,7 @@ jobs:
           if-no-files-found: warn
       - name: Publish outputs
         continue-on-error: true
-        if: always()
+        if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
