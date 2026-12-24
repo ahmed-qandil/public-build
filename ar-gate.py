@@ -97,12 +97,29 @@ def check_apk(apk, aapt2, allow):
     (bad if signed else ok)('unsigned APK' if not signed else 'APK is signed (%s)' % ', '.join(signed[:3]))
 
     badging = run([aapt2, 'dump', 'badging', apk])
+    resources = run([aapt2, 'dump', 'resources', apk])
     m = re.search(r"^locales:(.*)$", badging, re.M)
     locales = set(t.strip("'") for t in (m.group(1).split() if m else []))
     locales.discard('--_--')
     extra = sorted(l for l in locales if l != 'ar' and not l.startswith('en'))
+    default_arabic = 0
     if 'ar' not in locales:
-        bad('no Arabic in the APK (locales: %s)' % (' '.join(sorted(locales)) or 'none'))
+        # an app may keep Arabic as its default language (values/, no values-ar):
+        # then there is nothing to translate and no other language in the APK
+        cur = None
+        for line in resources.splitlines():
+            mm = re.match(r'\s*resource 0x[0-9a-f]+ (\S+)', line)
+            if mm:
+                cur = mm.group(1)
+                continue
+            if cur and cur.startswith('string/') and re.match(r'\s*\(\)', line):
+                if re.search(r'[\u0600-\u06FF]', line):
+                    default_arabic += 1
+    if 'ar' not in locales and default_arabic:
+        ok('Arabic is the default language (%d Arabic strings in values/), no other locale' % default_arabic)
+    elif 'ar' not in locales:
+        bad('no Arabic in the APK: no values-ar and no Arabic text in the default strings (locales: %s)'
+            % (' '.join(sorted(locales)) or 'none'))
     elif extra:
         bad('locales that are not Arabic or English: %s' % ' '.join(extra))
     else:
@@ -114,7 +131,6 @@ def check_apk(apk, aapt2, allow):
          % (m.group(1) if m else '?', vc.group(1) if vc else '?', vn.group(1) if vn else '?'))
 
     head('resources: no About / update / logs / developer / donate / rate entry')
-    resources = run([aapt2, 'dump', 'resources', apk])
     string_names = re.findall(r'^\s*resource 0x[0-9a-f]+ string/(\S+)', resources, re.M)
     hits = []
     advisory = []

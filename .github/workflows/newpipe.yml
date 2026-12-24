@@ -3,7 +3,6 @@ on:
   push:
     paths:
       - 'newpipe-0.29.3-ar5-source.zip'
-      - 'ar-gate.py'
       - '.github/workflows/newpipe.yml'
   workflow_dispatch:
 permissions:

@@ -4,7 +4,6 @@ on:
     paths:
       - 'openhub-3.19.0-ar5-source.zip'
       - 'openhub-verify.py'
-      - 'ar-gate.py'
       - '.github/workflows/openhub.yml'
   workflow_dispatch:
 permissions:
