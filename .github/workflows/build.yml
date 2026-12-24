@@ -39,14 +39,18 @@ jobs:
       - name: Source audits
         working-directory: source
         run: |
-          set -e
+          set -euo pipefail
           python3 settings-audit.py --tree . | tee audit-settings.txt
           python3 removals-check.py . | tee audit-removals.txt
           python3 strings-check.py . | tee audit-strings.txt
           python3 label-scan.py . | tee audit-labels.txt
       - name: Unit tests
         working-directory: source
-        run: ./gradlew :app:testReleaseUnitTest --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
+        run: |
+          set -o pipefail
+          ./gradlew :app:test --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" | tee unit-tests.txt
+          echo "--- unit test tasks ---"
+          grep -E 'Task :app:test|NO-SOURCE|BUILD SUCCESSFUL' unit-tests.txt || true
       - name: Lint
         working-directory: source
         run: ./gradlew :app:lintRelease --no-daemon --stacktrace -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
@@ -96,7 +100,7 @@ jobs:
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
           cp "$APK" source/aShell-v0.33-ar3-unsigned.apk
           gh release upload "$TAG" source/aShell-v0.33-ar3-unsigned.apk source/apk-badging.txt source/apk-configs.txt source/apk-perms.txt source/locales.txt --repo "${{ github.repository }}" --clobber || true
-          for f in audit-settings.txt audit-removals.txt audit-strings.txt audit-labels.txt apk-verify.txt; do
+          for f in audit-settings.txt audit-removals.txt audit-strings.txt audit-labels.txt apk-verify.txt unit-tests.txt; do
             [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
           done
           if [ -f source/app/build/reports/lint-results-release.txt ]; then
