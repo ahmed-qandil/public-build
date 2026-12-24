@@ -1,4 +1,4 @@
-name: TensorIMS 4.0.5-a12 build
+name: ShizuTools 1.4.6-ar4 build
 on:
   push:
     branches: [main]
@@ -8,49 +8,58 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Unpack exact source
         run: |
-          ls -l tensorims-4.0.5-a12-source.zip
-          echo "f0d50a1a160395ca0eea5f48480be1120eeee779fe4e749122586e2063b6c5a5  tensorims-4.0.5-a12-source.zip" | sha256sum -c -
+          ls -l shizutools-1.4.6-ar4-source.zip
+          echo "c40e5fc9113817c916e2598aa507b4887733c876a5b327320f60f147ad8d4261  shizutools-1.4.6-ar4-source.zip" | sha256sum -c -
           mkdir -p source
-          unzip -q tensorims-4.0.5-a12-source.zip -d source
+          unzip -q shizutools-1.4.6-ar4-source.zip -d source
           chmod +x source/gradlew
           ls source | head
-      - name: Install Android SDK components
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install platform 34
         run: |
-          cd "$ANDROID_HOME/cmdline-tools"
-          curl -sSL -o ct.zip https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip
-          rm -rf latest && mkdir latest && unzip -q ct.zip -d latest && mv latest/cmdline-tools/* latest/ && rm -rf latest/cmdline-tools ct.zip
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
-      - name: Build unsigned release APK
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -path "*/bin/sdkmanager" | sort -V | tail -1)
+          "$SDKM" 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Lint and unit tests
         working-directory: source
-        run: ./gradlew --no-daemon assembleTensorRelease -Dorg.gradle.jvmargs="-Xmx4g"
-      - name: Publish the APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:lintRelease :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../lint-run.txt | tail -20
+      - name: Assemble unsigned release
+        working-directory: source
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4g" 2>&1 | tee ../build-log.txt | tail -20
+      - name: Publish outputs
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG=build-4.0.5-a12
+          TAG=build-1.4.6-ar4
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build output for TensorIMS 4.0.5-a12 (verification only)" --prerelease
-          [ -f lint-errors.txt ] && gh release upload "$TAG" lint-errors.txt --repo "${{ github.repository }}" --clobber || true
-          R2=$(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)
-          [ -n "$R2" ] && gh release upload "$TAG" "$R2" --repo "${{ github.repository }}" --clobber || true
-          APK=$(find source/app/build/outputs/apk -name '*release*.apk' | head -1)
+              --notes "Build outputs for ShizuTools 1.4.6-ar4 (verification only)" --prerelease
+          APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
           echo "APK=$APK"
           if [ -n "$APK" ]; then
-            cp "$APK" source/TensorIMS-4.0.5-a12-unsigned.apk
-            gh release upload "$TAG" source/TensorIMS-4.0.5-a12-unsigned.apk --repo "${{ github.repository }}" --clobber
+            cp "$APK" source/ShizuTools-1.4.6-ar4-unsigned.apk
+            gh release upload "$TAG" source/ShizuTools-1.4.6-ar4-unsigned.apk --repo "${{ github.repository }}" --clobber
           fi
-          R=$(find source/app/build/reports -name 'lint-results*.txt' 2>/dev/null | head -1)
+          R=$(find source/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)
           [ -n "$R" ] && gh release upload "$TAG" "$R" --repo "${{ github.repository }}" --clobber || true
+          for f in lint-run.txt build-log.txt; do
+            [ -f "$f" ] && tail -c 40000 "$f" > "source/$f.tail" && gh release upload "$TAG" "source/$f.tail" --repo "${{ github.repository }}" --clobber || true
+          done
