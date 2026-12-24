@@ -142,23 +142,29 @@ def check_source(root):
 
 def check_apk(path, aapt, aapt2):
     head('APK: %s' % path)
-    data = open(path, 'rb').read()
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         signed = [n for n in names if n.startswith('META-INF/') and n.upper().endswith(('.RSA', '.DSA', '.EC'))]
         (bad if signed else ok)('unsigned (no signature block)')
         libs = sorted({n.split('/')[1] for n in names if n.startswith('lib/') and n.count('/') > 1})
         ok('no native libraries: one APK for every device') if not libs else print('  INFO  native libs: %s' % libs)
+        # decompressed payloads: the raw zip bytes never contain a string
+        res = b''.join(z.read(n) for n in names if n == 'resources.arsc' or n.startswith('res/'))
+        dex = b''.join(z.read(n) for n in names if n.endswith('.dex'))
     for key in REMOVED_KEYS:
-        (bad if key.encode() in data else ok)('APK has no "%s"' % key)
+        (bad if key.encode() in res or key.encode() in dex else ok)('APK has no "%s"' % key)
     for marker, should_exist in [('openhub://login', False), ('login/device/code', False),
-                                 ('login/oauth/authorize', False), ('nikakvo', False),
-                                 ('OPENHUB_CLIENT', False), ('settings/tokens/new', True)]:
-        found = marker.encode() in data
+                                 ('login/oauth/authorize', False), ('OPENHUB_CLIENT', False),
+                                 ('settings/tokens/new', True)]:
+        found = marker.encode() in dex or marker.encode() in res
         if should_exist:
             ok('APK still has %s' % marker) if found else bad('APK is missing %s (token page)' % marker)
         else:
             bad('APK still contains %s' % marker) if found else ok('APK has no %s' % marker)
+    # the developer link is UI text: look for it in the resources only. Internal intent
+    # action names still start with the upstream package id (io.github.nikakvo.openhub)
+    # and are not shown anywhere.
+    bad('APK resources still contain nikakvo') if b'nikakvo' in res else ok('APK resources have no nikakvo (developer link)')
     tool = aapt or aapt2
     if not tool:
         print('  INFO  aapt not found: version/locales/permissions not read')
