@@ -20,10 +20,11 @@ jobs:
       - name: Unpack exact source
         run: |
           set -e
-          mkdir source
-          unzip -q NetForce-1.0.5-source.zip -d source
-          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  NetForce-1.0.5-source.zip" | sha256sum -c -
-          chmod +x source/gradlew
+          ls -l netforce-1.0.5-source.zip
+          unzip -l netforce-1.0.5-source.zip | head -5
+          echo "f87a1502e203d056225dc53123e4592ab0e47b73ad9dfa90142c3560045b5850  netforce-1.0.5-source.zip" | sha256sum -c -
+          mkdir -p source
+          unzip -q netforce-1.0.5-source.zip -d source
           chmod +x source/gradlew
           ls source | head
       - name: Set up Android SDK
