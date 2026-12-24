@@ -1,4 +1,4 @@
-name: CarrierIMS 3.9.1-ar2 lint build release
+name: NetForce 1.0.5 lint build release
 on:
   push:
     branches: [main]
@@ -20,12 +20,12 @@ jobs:
         run: |
           set -e
           mkdir source
-          unzip -q carrierims-3.9.1-ar2-source.zip -d source
-          echo "6237c9a5a908572c9e717e5507be762a98e71e0809126bf827c2d7bf956b8501  carrierims-3.9.1-ar2-source.zip" | sha256sum -c -
+          unzip -q NetForce-1.0.5-source.zip -d source
+          echo "6237c9a5a908572c9e717e5507be762a98e71e0809126bf827c2d7bf956b8501  NetForce-1.0.5-source.zip" | sha256sum -c -
           shopt -s dotglob
-          mv source/CarrierIMS-3.9.1-ar2/* source/
+          mv source/NetForce-1.0.5/* source/
           shopt -u dotglob
-          rmdir source/CarrierIMS-3.9.1-ar2
+          rmdir source/NetForce-1.0.5
           chmod +x source/gradlew
           ls source | head
       - name: Set up Android SDK
@@ -74,13 +74,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=build-3.9.1-ar2
+          TAG=build-1.0.5
           gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" \
-              --notes "Build outputs for CarrierIMS 3.9.1-ar2 (verification only, not the delivered release)" --prerelease
+              --notes "Build outputs for NetForce 1.0.5 (verification only, not the delivered release)" --prerelease
           APK=$(find source/app/build/outputs/apk/release -name '*.apk' | head -1)
-          cp "$APK" source/CarrierIMS-3.9.1-ar2-unsigned.apk
-          gh release upload "$TAG" source/CarrierIMS-3.9.1-ar2-unsigned.apk --repo "${{ github.repository }}" --clobber || true
+          cp "$APK" source/NetForce-1.0.5-unsigned.apk
+          gh release upload "$TAG" source/NetForce-1.0.5-unsigned.apk --repo "${{ github.repository }}" --clobber || true
           for f in apk-badging.txt apk-perms.txt unit-tests.txt lint-run.txt; do
             [ -f "source/$f" ] && gh release upload "$TAG" "source/$f" --repo "${{ github.repository }}" --clobber || true
           done
