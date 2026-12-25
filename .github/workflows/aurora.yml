@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: Unpack exact source
         run: |
@@ -27,7 +27,13 @@ jobs:
           unzip -q aurora-store-4.8.6-ar3-source.zip -d source
           test -d source/AuroraStore-4.8.6-ar3
           chmod +x source/AuroraStore-4.8.6-ar3/gradlew
+          # app/build.gradle.kts reads the git HEAD (rev-parse + log -1) at configuration
+          # time, so the unpacked tree needs a commit, not just a .git
           git init -q source/AuroraStore-4.8.6-ar3
+          git -C source/AuroraStore-4.8.6-ar3 config user.email build@local
+          git -C source/AuroraStore-4.8.6-ar3 config user.name build
+          git -C source/AuroraStore-4.8.6-ar3 add -A
+          git -C source/AuroraStore-4.8.6-ar3 commit -qm "source archive as built"
           echo "gradlew bytes: $(wc -c < source/AuroraStore-4.8.6-ar3/gradlew)"
           echo "wrapper jar bytes: $(wc -c < source/AuroraStore-4.8.6-ar3/gradle/wrapper/gradle-wrapper.jar)"
       - name: Set up Android SDK, NDK and CMake
