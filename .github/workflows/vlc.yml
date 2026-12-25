@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l vlc-android-3.7.2-ar3-source.zip
-          echo "90c4825a0752a55f15e8c1bccb4b4c8f2a6d12672c1adc80f05edfacf835b631  vlc-android-3.7.2-ar3-source.zip" | sha256sum -c -
+          echo "9393c8c874028a19a040e246a0014912537f0a877d986d63638dcdb4e77cb6f6  vlc-android-3.7.2-ar3-source.zip" | sha256sum -c -
           mkdir -p source
           cd source
           unzip -q ../vlc-android-3.7.2-ar3-source.zip
@@ -66,6 +66,9 @@ jobs:
           set -euo pipefail
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$AAPT2" dump badging "$APK" | grep -E "^package:|^native-code:|^locales:" | cut -c1-300
+          "$AAPT2" dump badging "$APK" | grep -q "versionName='3.7.2-ar3'" || { echo "::error::versionName is not 3.7.2-ar3"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "versionCode='13070202'" || { echo "::error::versionCode is not 13070202"; exit 1; }
+          echo "version: 3.7.2-ar3 / 13070202"
           if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
           echo "APK is unsigned"
           cp "$APK" VLC-Android-3.7.2-ar3-all.apk
