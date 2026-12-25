@@ -16,7 +16,7 @@ jobs:
       - name: Unpack the exact source
         run: |
           set -euo pipefail
-          echo "19aaf4a4093f6d2b347bd03e986d5bc147985850e9781bd049af72b812362042  buge-14.106.173-ar1-source.zip" | sha256sum -c -
+          echo "e1298c3b5716e06ad2f9874fa3d3d5b7ee54ab9c83810c82468857d44f903df3  buge-14.106.173-ar1-source.zip" | sha256sum -c -
           mkdir -p source && cd source && unzip -q ../buge-14.106.173-ar1-source.zip
           echo "SRC=$PWD/Buge-App-Manager-14.106.173-ar1" >> "$GITHUB_ENV"
           touch "$PWD/Buge-App-Manager-14.106.173-ar1/local.properties"
