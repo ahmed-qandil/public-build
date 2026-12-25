@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l mp-manager-1.1.4-ar5-source.zip
-          echo "5f552746ed436e29bb6858dcc92e3102d5570200c33e1d8257b4e8f97156dff2  mp-manager-1.1.4-ar5-source.zip" | sha256sum -c -
+          echo "bc3ab2dc7cd200beab5df3d0b98898fd69f418975ffe15d6f25b5e29c042b86e  mp-manager-1.1.4-ar5-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q mp-manager-1.1.4-ar5-source.zip -d source
           test -d source/MP-Manager-1.1.4-ar5
