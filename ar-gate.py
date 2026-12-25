@@ -13,7 +13,11 @@ What it fails on
               developer link / donate / rate entry. Dark-mode and colour resources
               named "theme..." are reported, not failed: a dark theme is kept.
               A legitimate name can be allowed with --allow NAME or in ar-gate-allow.txt
-              (one name per line, next to this script or in the working directory).
+              (one name per line, next to this script or in the working directory,
+              with the reason on the same line after #).
+  self-update a string whose text offers an update link for the app itself or says a
+              newer version of the app is available. Checked on the text, so allowing a
+              name does not silence it.
   labels      an ImageButton, or a clickable ImageView, with no android:contentDescription
               in a compiled layout (a control a screen reader cannot name)
 
@@ -60,13 +64,56 @@ def head(msg):
 # fork's "update branch") are not an About screen: those are reported, not failed.
 HARD = re.compile(
     r'^(about|about_(title|screen|app|us)|changelog|whats_new'
-    r'|check_?for_?updates?|update_available|app_?update|updates?_?(title|screen|settings)'
+    r'|check_?for_?updates?|app_?update|updates?_?(title|screen|settings)'
     r'|logs?|logs?_?(title|screen|settings)|event_log|log_?(title|screen)'
     r'|developer|dev_?link|donate|rate_?us|rate_?app|feedback|bug_?report)$'
     r'|^(pref|settings|menu)_(about|theme|themes|update|updates|logs|log|developer|changelog)$'
     r'|(choose|select|pick|change)_theme|theme_(settings|picker|chooser)',
     re.I)
 ADVISORY = re.compile(r'about|changelog|update|logs?|developer|theme', re.I)
+
+
+# The name check above is about entries and settings. This one is about the words a
+# user reads: a string that offers an update link for the app itself, or tells the user
+# a newer version of this app is out. A store's counter of updates for OTHER apps
+# ("%d updates available") is not that, which is why the Arabic pattern wants the
+# singular "تحديث" and not "تحديثات", and why an allow-listed name still gets its text
+# checked.
+TEXT_HARD = re.compile(
+    r'new(er)? (version|release) (of|is)'
+    r'|(a )?new version (is )?(now )?available'
+    r'|update (is )?(now )?available'
+    r'|latest version (is )?available'
+    r'|(download|install|get) the (latest |new )?update'
+    r'|update (now|the app|this app)\b'
+    r'|upgrade to (the )?(latest|new) version'
+    r'|(إصدار|نسخة)\s*(أحدث|جديدة|جديد)'
+    r'|تحديث\s*(جديد\s*)?(متاح|متوفر)'
+    r'|يتوفر\s*(إصدار|تحديث|نسخة)'
+    r'|(?:^|[^\w])تحديث\s*(الآن|التطبيق\s+الآن|البرنامج\s+الآن)'
+    r'|(?:^|[^\w])تحديث\s*(التطبيق|البرنامج)\s*$'
+    r'|(?:^|[^\w])قم\s*بـ?\s*تحديث'
+    r'|(?:^|[^\w])حدّ?ث\s*(التطبيق|البرنامج)'
+    r'|(?:^|[^\w])(حمّل|حمل|نزّل|نزل)\s*التحديث'
+    r'|رابط\s*التحديث',
+    re.I)
+
+
+def string_values(resources):
+    """name -> [(config, value)] from `aapt2 dump resources`."""
+    out = {}
+    cur = None
+    for line in resources.splitlines():
+        m = re.match(r'\s*resource 0x[0-9a-f]+ (\S+)', line)
+        if m:
+            cur = m.group(1)[len('string/'):] if m.group(1).startswith('string/') else None
+            if cur is not None:
+                out.setdefault(cur, [])
+            continue
+        m = re.match(r'\s*\(([^)]*)\)\s+"(.*)"\s*$', line)
+        if m and cur is not None:
+            out[cur].append((m.group(1), m.group(2)))
+    return out
 
 
 def run(cmd):
@@ -148,6 +195,19 @@ def check_apk(apk, aapt2, allow):
     if advisory:
         info('%d name(s) mention about/update/log/theme but are features, not entries: %s'
              % (len(advisory), ', '.join(advisory[:10])))
+
+    values = string_values(resources)
+    announcing = []
+    for name in sorted(values):
+        for cfg, value in values[name]:
+            if TEXT_HARD.search(value):
+                announcing.append('%s%s "%s"' % (name, ' [%s]' % cfg if cfg else '', value[:80]))
+                break
+    if announcing:
+        bad('%d string(s) announce an app update or link to one: %s'
+            % (len(announcing), '; '.join(announcing[:8])))
+    else:
+        ok('no string offers an app update or announces a newer version of the app')
 
     head('labels: every icon control has a name')
     # map the (possibly obfuscated) file back to its resource name, so a finding reads

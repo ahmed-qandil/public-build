@@ -1,0 +1,6 @@
+# Names the gate lets through, one per line, with the reason after #.
+# Only names that LOOK like an About/update/logs entry but are a feature. A name listed
+# here is still checked against the text rule: a string that offers an update link for
+# the app itself, or says a newer version of the app is out, fails anyway.
+
+update_available  # Aurora Store: a counter of updates available for the user's OTHER installed apps (e.g. "%d updates available"). It is not an update of Aurora itself; the self-update rule is what the gate is for.
