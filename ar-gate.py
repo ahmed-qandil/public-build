@@ -133,7 +133,30 @@ def load_allow(explicit):
     return names
 
 
-def check_apk(apk, aapt2, allow):
+def load_xml_allow():
+    """Literal values that may stay as they are inside XML, with the reason after #.
+
+    Only real placeholders belong here: design-time sample text and technical values that
+    are replaced at runtime. Any other English text written in a layout, menu or
+    preference file is UI copy that has to be a string resource.
+    """
+    values = {}
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(os.getcwd(), 'ar-gate-xml-allow.txt'), os.path.join(here, 'ar-gate-xml-allow.txt')):
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as fh:
+                for line in fh:
+                    line = line.rstrip('\n')
+                    if not line.strip() or line.lstrip().startswith('#'):
+                        continue
+                    value, _, reason = line.partition('#')
+                    value = value.strip()
+                    if value:
+                        values[value] = reason.strip()
+    return values
+
+
+def check_apk(apk, aapt2, allow, xml_allow):
     head('APK: %s' % apk)
     size = os.path.getsize(apk)
     info('size: %d bytes' % size)
@@ -209,7 +232,6 @@ def check_apk(apk, aapt2, allow):
     else:
         ok('no string offers an app update or announces a newer version of the app')
 
-    head('labels: every icon control has a name')
     # map the (possibly obfuscated) file back to its resource name, so a finding reads
     # "layout/exo_player_control_view", not "res/PN.xml"
     file_to_name = {}
@@ -222,6 +244,54 @@ def check_apk(apk, aapt2, allow):
         m = re.search(r'\(file\) (res/\S+)', line)
         if m and current:
             file_to_name[m.group(1)] = current
+
+    head('xml: no English text written inside layouts, menus or preference files')
+    # A layout can carry a literal string where a @string belongs: android:title="Save",
+    # android:text="HTTP file server is stopped". Those never reach a translation, so the
+    # app shows English no matter what values-ar says. The values live in the compiled XML,
+    # so this reads the APK, not the source tree.
+    TEXT_ATTRS = ('title', 'summary', 'entries', 'text', 'hint', 'contentDescription',
+                  'dialogTitle', 'label', 'textOn', 'textOff', 'titleText')
+    TECHNICAL = re.compile(r'[/#{}()<>;=_:%\\]|\d')
+    prose = []
+    single = []
+    for entry in sorted(names):
+        res_name = file_to_name.get(entry, '')
+        kind = res_name.split('/')[0]
+        if kind not in ('layout', 'menu', 'xml'):
+            continue
+        tree = run([aapt2, 'dump', 'xmltree', '--file', entry, apk])
+        if not tree:
+            continue
+        for line in tree.splitlines():
+            st = line.strip()
+            if not st.startswith('A: '):
+                continue
+            m = re.search(r'(?:^|:)([A-Za-z]+)\(0x[0-9a-f]+\)="(.*?)"(?:\s+\(Raw:.*\))?$', st)
+            if not m:
+                continue
+            attr, value = m.group(1), m.group(2)
+            if attr not in TEXT_ATTRS or not value.strip():
+                continue
+            if not re.search(r'[A-Za-z]{2,}', value) or re.search(r'[\u0600-\u06FF]', value):
+                continue
+            if TECHNICAL.search(value) or re.fullmatch(r'[A-Z0-9-]{1,6}', value):
+                continue
+            words = re.findall(r"[A-Za-z][A-Za-z'’-]+", value)
+            if value in xml_allow:
+                single.append('%s %s="%s" (allowed: %s)' % (res_name, attr, value[:60], xml_allow[value] or 'listed'))
+            else:
+                prose.append('%s %s="%s"' % (res_name, attr, value[:60]))
+    if prose:
+        bad('%d English literal(s) written inside XML instead of a string resource: %s'
+            % (len(prose), '; '.join(prose[:10])))
+    else:
+        ok('no English sentence written inside layouts, menus or preference files')
+    if single:
+        info('%d literal(s) allowed by ar-gate-xml-allow.txt: %s'
+             % (len(single), '; '.join(single[:10])))
+
+    head('labels: every icon control has a name')
     LIBRARY = re.compile(r'^(exo_|mtrl_|abc_|design_|preference_|browser_|material_|notification_|support_|swiperefresh)', re.I)
     layouts = [n for n in names if file_to_name.get(n, '').startswith('layout/')]
     unlabeled = []
@@ -273,7 +343,7 @@ def string_names(path):
     out = {}
     root = ET.parse(path).getroot()
     for node in root:
-        if node.tag == 'string' and node.get('name'):
+        if node.tag in ('string', 'plurals', 'string-array') and node.get('name'):
             out[node.get('name')] = node.get('translatable')
     return out
 
@@ -303,8 +373,10 @@ def check_source(tree):
     if qualifiers:
         info('qualifier folders, not translations: %s' % ', '.join(qualifiers))
 
+    # every values file, not just the ones called strings*.xml: a project can keep
+    # translations in lan_strings.xml, network_strings.xml, arrays.xml and so on
     need = {}
-    for path in sorted(glob.glob(os.path.join(res, 'values', 'strings*.xml'))):
+    for path in sorted(glob.glob(os.path.join(res, 'values', '*.xml'))):
         try:
             names = string_names(path)
         except ET.ParseError as err:
@@ -347,7 +419,7 @@ def main():
     if allow:
         info('allowed names: %s' % ', '.join(sorted(allow)))
 
-    check_apk(args.apk, args.aapt2, allow)
+    check_apk(args.apk, args.aapt2, allow, load_xml_allow())
     if args.source:
         check_source(args.source)
 

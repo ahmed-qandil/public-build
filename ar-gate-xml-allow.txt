@@ -1,0 +1,6 @@
+# English text that may stay written inside XML, one value per line, reason after #.
+# Only real placeholders belong here: design-time sample text and technical values that
+# the app replaces at runtime. Everything else written in a layout, menu or preference
+# file is UI copy and has to be a string resource, so it fails the gate.
+Long              # design-time sample for a size selector (Size.LONG / MEDIUM / SHORT enum labels), replaced by the real value at runtime
+TextView          # design-time sample for a method-list row; the adapter fills in the real signature
