@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_transfer_title">نقل سريع على الشبكة المحلية</string>
+    <string name="lan_transfer_subtitle">ابعت ملفات ونصوص بين الأجهزة على نفس الشبكة</string>
+    <string name="lan_receive_title">استقبال</string>
+    <string name="lan_server_switch">استقبل ملفات طول ما الشاشة دي مفتوحة</string>
+    <string name="lan_pin_label">PIN الاقتران: %1$s</string>
+    <string name="lan_address_label">العنوان: %1$s</string>
+    <string name="lan_incoming_label">اتحفظ في: %1$s</string>
+    <string name="lan_shares_title">الملفات المشتركة</string>
+    <string name="lan_add_share">شارك ملف…</string>
+    <string name="lan_shares_empty">مفيش حاجة متشاركة لسه</string>
+    <string name="lan_remove_share">إزالة</string>
+    <string name="lan_send_title">إرسال</string>
+    <string name="lan_host_hint">عنوان الجهاز أو IP</string>
+    <string name="lan_port_hint">البورت</string>
+    <string name="lan_pin_hint">PIN الاقتران</string>
+    <string name="lan_discover">اكتشاف الأجهزة</string>
+    <string name="lan_browse">اتصفح الملفات المشتركة</string>
+    <string name="lan_send_file">ابعت ملف…</string>
+    <string name="lan_send_text">ابعت نص…</string>
+    <string name="lan_text_hint">النص اللي هيتبعت</string>
+    <string name="lan_text_name_hint">اسم الملف على الجهاز التاني</string>
+    <string name="lan_searching">بيدوّر في الشبكة المحلية…</string>
+    <string name="lan_no_peers">مفيش أجهزة اتلقت</string>
+    <string name="lan_permission_denied">اسمح بوصول الشبكة المحلية عشان تبعت أو تستقبل أو تكتشف أجهزة</string>
+    <string name="lan_devices">الأجهزة</string>
+    <string name="lan_peer_label">%1$s (%2$s:%3$d)</string>
+    <string name="lan_peer_info">%1$s · بروتوكول v%2$d</string>
+    <string name="lan_bad_host">اكتب عنوان الجهاز التاني</string>
+    <string name="lan_bad_pin">الـ PIN لازم 4 حروف على الأقل</string>
+    <string name="lan_bad_port">اختار بورت من 1024 لـ 65535</string>
+    <string name="lan_server_stopped">الاستقبال متوقف</string>
+    <string name="lan_server_stopping">بيوقف الاستقبال…</string>
+    <string name="lan_server_running">بيستقبل على البورت %1$d</string>
+    <string name="lan_server_error">مش قادر يبدأ الاستقبال: %1$s</string>
+    <string name="lan_upload_received">اتستقبل %1$s</string>
+    <string name="lan_sending">بيبعت %1$s…</string>
+    <string name="lan_sent">اترفع باسم %1$s</string>
+    <string name="lan_downloading">بينزّل %1$s…</string>
+    <string name="lan_downloaded">اتحفظ في %1$s</string>
+    <string name="lan_error">النقل فشل: %1$s</string>
+    <string name="lan_no_shares">الجهاز التاني مش مشارك أي ملفات</string>
+    <string name="lan_text_empty">اكتب النص اللي هتبعته</string>
+</resources>

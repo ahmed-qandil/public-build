@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="install_locations">
+        <item>تلقائي</item>
+        <item>داخلي بس</item>
+        <item>يفضّل الخارجي</item>
+        <item>افتراضي</item>
+    </string-array>
+    <string-array name="font_styles">
+        <item>عادي</item>
+        <item>Monospace</item>
+    </string-array>
+    <string-array name="pref_magnifier_size_entries">
+        <item>كبير</item>
+        <item>متوسط</item>
+        <item>صغير</item>
+    </string-array>
+    <string-array name="pref_capture_range_entries">
+        <item>كبير</item>
+        <item>متوسط</item>
+        <item>صغير</item>
+    </string-array>
+    <string-array name="pref_capture_speed_entries">
+        <item>سريع</item>
+        <item>عادي</item>
+        <item>بطيء</item>
+    </string-array>
+    <string-array name="line_spacing_entries">
+        <item>1.0x (عادي)</item>
+        <item>1.1x (افتراضي)</item>
+        <item>1.2x</item>
+        <item>1.3x</item>
+        <item>1.4x</item>
+        <item>1.5x</item>
+        <item>1.75x</item>
+        <item>2.0x</item>
+    </string-array>
+</resources>

@@ -1,0 +1,56 @@
+<com.google.android.material.card.MaterialCardView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+	android:layout_height="45dp"
+	android:layout_margin="8dp"
+	app:cardBackgroundColor="?attr/colorSurfaceContainer"
+	app:cardCornerRadius="12dp"
+	app:cardElevation="2dp"
+	app:strokeWidth="0dp">
+	<RelativeLayout
+		android:id="@+id/relativeLayout"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:paddingStart="8dp"
+		android:paddingEnd="8dp"
+		android:paddingBottom="8dp"
+		android:focusable="true">
+		<ImageView
+			android:id="@+id/imageView"
+			android:layout_width="30dp"
+			android:layout_height="30dp"
+			android:layout_marginStart="10dp"
+			android:src="@drawable/ic_setting_mt"
+			android:scaleType="fitCenter"
+			app:tint="?attr/colorOnSurfaceVariant"
+			android:focusable="false"
+			android:layout_centerVertical="true" 
+			android:importantForAccessibility="no" />
+		<TextView
+			android:id="@+id/txtTitle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="10dp"
+			android:text="@string/menu_items"
+			android:textSize="14sp"
+			android:textColor="?attr/colorOnSurface"
+
+			android:focusable="false"
+			android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+
+			android:layout_toEndOf="@id/imageView"
+			android:layout_centerVertical="true" />
+		<com.google.android.material.checkbox.MaterialCheckBox
+			android:id="@+id/disableSwitch"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:padding="8dp"
+			android:textSize="12sp"
+
+			android:focusable="false"
+
+			android:layout_alignParentEnd="true"
+			android:layout_centerVertical="true" />
+	</RelativeLayout>
+</com.google.android.material.card.MaterialCardView>

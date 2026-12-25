@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_re_open">مفتش المكتبات الأصلية</string>
+    <string name="native_re_copy_report">نسخ التقرير</string>
+    <string name="native_re_export_report">تصدير التقرير</string>
+    <string name="elf_compare_pick_right">اختار ملف ELF التاني للمقارنة</string>
+</resources>

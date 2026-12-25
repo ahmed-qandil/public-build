@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aapt2_optimize">تحسين الموارد (AAPT2)</string>
+    <string name="aapt2_densities">كثافات الشاشة</string>
+    <string name="aapt2_densities_help">اختار الكثافات الموجودة في الـ APK ده. لو سبتها فاضية، كل الكثافات هتفضل.</string>
+    <string name="aapt2_configurations">اللغات</string>
+    <string name="aapt2_configurations_help">اختار اللغات الموجودة في الـ APK ده. لو سبتها فاضية، كل اللغات هتفضل.</string>
+    <string name="aapt2_abis">معماريات المكتبات الأصلية</string>
+    <string name="aapt2_abis_help">اختار الـ ABIs الموجودة في الـ APK ده. لو سبتها فاضية، الكل هيفضل.</string>
+    <string name="aapt2_min_sdk">أقل إصدار SDK</string>
+    <string name="aapt2_target_sdk">إصدار SDK الهدف</string>
+    <string name="aapt2_sdk_help">سيبه فاضي عشان تحافظ على قيمة الـ APK.</string>
+    <string name="aapt2_opt_warning">هيتعمل APK جديد. شيل الموارد أو المكتبات وتغيير إصدارات SDK ممكن يكسر التوافق. التوقيع الأصلي بيبقى لاغي؛ وقّع الناتج بمفتاح متوافق قبل التثبيت. المكتبات الأصلية المتخزنة بتتحاذي على 4 KB، وده ممكن ميتشتغلش على أجهزة محتاجة محاذاة 16 KB.</string>
+    <string name="aapt2_opt_done">اتعمل APK محسّن: %1$s</string>
+    <string name="aapt2_scanning">بيقرا موارد الـ APK…</string>
+    <string name="aapt2_profile">بروفايل</string>
+    <string name="aapt2_profile_this_device">الجهاز ده</string>
+    <string name="aapt2_none_in_apk">مفيش في الـ APK ده</string>
+    <string name="aapt2_select_all">تحديد الكل</string>
+    <string name="aapt2_clear_all">إلغاء تحديد الكل</string>
+    <string name="aapt2_profile_add">إضافة بروفايل</string>
+    <string name="aapt2_profile_delete">مسح البروفايل</string>
+    <string name="aapt2_profile_edit">تعديل البروفايل</string>
+    <string name="aapt2_profile_last_used">آخر استخدام</string>
+    <string name="aapt2_profile_manage">إدارة البروفايلات</string>
+    <string name="aapt2_profile_mismatch">القيم المختارة دي مش موجودة في الـ APK:\n%1$s\n\nمش هيكون ليها تأثير. تكمل برضه؟</string>
+    <string name="aapt2_profile_mismatch_title">البروفايل مش متوافق مع الـ APK ده</string>
+    <string name="aapt2_profile_name">اسم البروفايل</string>
+    <string name="aapt2_profile_warning">مش في الـ APK ده (هيتجاهل): %1$s</string>
+    <string name="aapt2_profile_delete_confirm">تمسح البروفايل «%1$s»؟</string>
+    <string name="aapt2_profile_saved">البروفايل اتحفظ</string>
+    <string name="aapt2_install_title">أداة AAPT2 مطلوبة</string>
+    <string name="aapt2_installing">بينزّل AAPT2</string>
+    <string name="aapt2_install_done">AAPT2 اتثبّت</string>
+    <string name="aapt2_install_failed">مش قادر يثبّت AAPT2: %1$s</string>
+</resources>
