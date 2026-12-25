@@ -1,0 +1,299 @@
+{
+ "bundle": "mp-manager-1.1.4-ar5",
+ "base_tag": "v1.1.4-ar4",
+ "file_count": 36,
+ "counts": {
+  "modified": 29,
+  "new": 7
+ },
+ "files": [
+  {
+   "path": "app/src/main/res/layout-v21/floating_menu_items.xml",
+   "action": "modify",
+   "sha256_before": "cbe3e43445863943a36e280a8d64d27cefee23ba9151a383246bb63e6dd9f3f4",
+   "sha256_after": "ae657afb5e20c2737c2932781f29ebbdbf0544070d09cac64c54fb416b086363",
+   "bytes_before": 1892,
+   "bytes_after": 1935
+  },
+  {
+   "path": "app/src/main/res/layout/activity_app_ops_detail.xml",
+   "action": "modify",
+   "sha256_before": "9988bf2c7930ed6b1cf51de75cd598cd2018d9fd1d820258f47cf87076efbdd1",
+   "sha256_after": "224dbb2cf3a063ea4f233ea1b1e8906fd70f1a75c2e895ea1d30c02ba385eee7",
+   "bytes_before": 25238,
+   "bytes_after": 25270
+  },
+  {
+   "path": "app/src/main/res/layout/activity_media_player.xml",
+   "action": "modify",
+   "sha256_before": "e828b6f297bf3b6d2dd44521311b27cfb05e0ace3ba27b78805615ddf67561ac",
+   "sha256_after": "1aa951b54659ecfc7ff4ce1dfbe47098d12846ff072c36b0396b816e2ec71a85",
+   "bytes_before": 17620,
+   "bytes_after": 17906
+  },
+  {
+   "path": "app/src/main/res/layout/activity_web_live_reload.xml",
+   "action": "modify",
+   "sha256_before": "b07139eaf3852d95f185e4073a82db7625552bb96ba85a403bbc182266ee5d25",
+   "sha256_after": "21f2f3e4d63a29a9fc5151f52aa162a7df5a19fb83e0704e5b6f711dc2988884",
+   "bytes_before": 40961,
+   "bytes_after": 40982
+  },
+  {
+   "path": "app/src/main/res/layout/apk_display.xml",
+   "action": "modify",
+   "sha256_before": "33ed214b283b3cc716d9530af227a123f9296f10471bdbe92580cf5e8e72b451",
+   "sha256_after": "4acb1185ba9df4cd02487fd89ab8ea229d85a3e2a39c1dacde34f7d1a0840136",
+   "bytes_before": 18255,
+   "bytes_after": 18331
+  },
+  {
+   "path": "app/src/main/res/layout/class_holder.xml",
+   "action": "modify",
+   "sha256_before": "8d6771f4dbb335f51789117f79192d7736d1e2b95693b9690c5da6b4d3daa7a7",
+   "sha256_after": "3cefdd5f953166824c3945185862b86e0131ee50b14382197d443c617b337944",
+   "bytes_before": 5308,
+   "bytes_after": 5507
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_adjust_height.xml",
+   "action": "modify",
+   "sha256_before": "26be67d205ad3624ad71567e27b29d9bc7138df145243f3cd6d7e904fa961d97",
+   "sha256_after": "c24c2dd369b3d581ae2e94af95fb0e2c8295d978aa8719dcea08c04a44bb7e04",
+   "bytes_before": 1758,
+   "bytes_after": 1816
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_compilation_options.xml",
+   "action": "modify",
+   "sha256_before": "9013a066a78693a6808b7914e31d0189f4809618baa2ca1ef874d5291687642f",
+   "sha256_after": "608361bd817742ece2c75729a1a872f1e288f4eebcc70d2726fb1f96d7998011",
+   "bytes_before": 4933,
+   "bytes_after": 5004
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_drawable_preview.xml",
+   "action": "modify",
+   "sha256_before": "61c1ef527912e9841133b2272e0f0584d60225523de429acb994164478948ac1",
+   "sha256_after": "df5a221bbb4d5999fe0711bde0cc56c2082ed2aaf35303e24647b02febcd3f85",
+   "bytes_before": 4582,
+   "bytes_after": 4643
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_mini_player.xml",
+   "action": "modify",
+   "sha256_before": "0ba42cfaae339320b908a52714e8691880f0aa1c95aee046d6e399bc9153ecad",
+   "sha256_after": "d3acd724174d9b83321cc786c90f16e0a461319298597000733f7076d8dabfd2",
+   "bytes_before": 3844,
+   "bytes_after": 3917
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_overlay_editor.xml",
+   "action": "modify",
+   "sha256_before": "4c82ce43b1d52539621b2bbabf6b71369daede9d781b5f6bff65ce46d7b3a923",
+   "sha256_after": "5af742585c548201e9fca6c81b5e5b18f35e8d376211baa0930429a2c62cb4ab",
+   "bytes_before": 57264,
+   "bytes_after": 57468
+  },
+  {
+   "path": "app/src/main/res/layout/dialog_shortcut_picker.xml",
+   "action": "modify",
+   "sha256_before": "aecde9ee963fac341eb0898fab21e34bebdc460ff81fcb14125ca2ad6598031a",
+   "sha256_after": "02eed62e9823a8bc2a9f28474d29d213a2ff2b5b5558f7153d302e020765ad4d",
+   "bytes_before": 7750,
+   "bytes_after": 7880
+  },
+  {
+   "path": "app/src/main/res/layout/editor_tab_item.xml",
+   "action": "modify",
+   "sha256_before": "a6db44cde11c2716893eecbec5df24de7f1934cb697d690d54706ceb56ca71c6",
+   "sha256_after": "23dece2acaed55987329f56887b74838b7296df325576a88e27b54ea1695f9bd",
+   "bytes_before": 1413,
+   "bytes_after": 1522
+  },
+  {
+   "path": "app/src/main/res/layout/floating_menu_items.xml",
+   "action": "modify",
+   "sha256_before": "16aedb2c890697ce6731d1c0af1195881e0d67487a563720a3e4ad78f3330331",
+   "sha256_after": "38d5349b1033ccbbea778d15a0efacc07c786f217060113b32e456db05fe570c",
+   "bytes_before": 1839,
+   "bytes_after": 1882
+  },
+  {
+   "path": "app/src/main/res/layout/header_set_edit_overview.xml",
+   "action": "modify",
+   "sha256_before": "1f9739a62495ab85e6d7dae24919442b189b191ff82f812f004142adec0413a7",
+   "sha256_after": "48d44d608b19e89f666bfadf0952f5671bc99bed6f046d9c90f4f88cef86c8b6",
+   "bytes_before": 10891,
+   "bytes_after": 10959
+  },
+  {
+   "path": "app/src/main/res/layout/item_bottom_bar_button_row.xml",
+   "action": "modify",
+   "sha256_before": "81e71856b907ea7eb818a7170854844dd478b9d6f469c0b48431f87bc0f1fd4b",
+   "sha256_after": "803eba71f1268b3f2c9a07347c77de4c0a071704fe3a4a788107316855d25363",
+   "bytes_before": 2795,
+   "bytes_after": 2843
+  },
+  {
+   "path": "app/src/main/res/layout/item_dex_compare_node.xml",
+   "action": "modify",
+   "sha256_before": "e29eb4b4c154ff913f78e51225107ca025146204eb29f0f79512d1e67c51b3a2",
+   "sha256_after": "e302420471410230a691e93f9668c6b7ca21adfd8d679b65e7aa0d5ee23b10bf",
+   "bytes_before": 2116,
+   "bytes_after": 2216
+  },
+  {
+   "path": "app/src/main/res/layout/item_shortcut_button_row.xml",
+   "action": "modify",
+   "sha256_before": "b099a423b54b1f25e68fea4a215307f66fd7be5e1cf6a3269b984f3298e69c2e",
+   "sha256_after": "409820749b87d7e124b08465c59071b6a34cae4d04e3d44c9dddfa69bbbf50e8",
+   "bytes_before": 1917,
+   "bytes_after": 2013
+  },
+  {
+   "path": "app/src/main/res/layout/item_shortcut_picker_row.xml",
+   "action": "modify",
+   "sha256_before": "52aca84ef78fccba5cba397e9f707792b2c6e21d588dd246f696bc625ef5372e",
+   "sha256_after": "42c442d32dc19fe71bc9d3237556c0d4efed2493d254912e58c6d5f0edd0bcd7",
+   "bytes_before": 2582,
+   "bytes_after": 2705
+  },
+  {
+   "path": "app/src/main/res/layout/list_file.xml",
+   "action": "modify",
+   "sha256_before": "9f13f52d1d7710ef057900cf3cd454da416bee8ed70631d6037dae6ff6ae5f8b",
+   "sha256_after": "fafacb154a9c4717b02acb4bbdf72c6fb0c20e285bb3c1f9315ac4131d805498",
+   "bytes_before": 2459,
+   "bytes_after": 2511
+  },
+  {
+   "path": "app/src/main/res/layout/search_header.xml",
+   "action": "modify",
+   "sha256_before": "282fdffdf6220c44cae093732080f6c13a61040ca90d8a7aa5c403102e81a2db",
+   "sha256_after": "99cdccd07f616a17eb3274c75077f9baa0166950040c0d204a1809544f4906f7",
+   "bytes_before": 5338,
+   "bytes_after": 5410
+  },
+  {
+   "path": "app/src/main/res/layout/settings_page_behavior.xml",
+   "action": "modify",
+   "sha256_before": "6de6ed33db4af90e862501d9d1d8d54ebd7f0667e2d976f37a09e25058b0bcae",
+   "sha256_after": "d61b2b031a5ef4c527c02df894cd62f4e808751cf3bd7f665242d8e0aa749b3c",
+   "bytes_before": 14703,
+   "bytes_after": 14709
+  },
+  {
+   "path": "app/src/main/res/layout/tab_item.xml",
+   "action": "modify",
+   "sha256_before": "148e2359e8f7f39efefc1ccb0992a4b5e4a22fb8d4197ff1f0aa801f5004bd57",
+   "sha256_after": "cd0fa2d30fcc732156c60523aeef9c6a515fbfd30a247bbce9f3dc4010365715",
+   "bytes_before": 2532,
+   "bytes_after": 2711
+  },
+  {
+   "path": "app/src/main/res/layout/view_hex_search.xml",
+   "action": "modify",
+   "sha256_before": "43ee9a160290382e5195062f77ef39282c27f4985de3c98e19d6ad227b307fa1",
+   "sha256_after": "ab36c971a254a635a8646c3a046dbeefa05478f66016b90f7e018258e4974e94",
+   "bytes_before": 8825,
+   "bytes_after": 8964
+  },
+  {
+   "path": "app/src/main/res/menu/editor_menu.xml",
+   "action": "modify",
+   "sha256_before": "ea975c28015ad81ea654bf13c2a66c9e66a688455ebd06ac61d5a3dc631d7cf8",
+   "sha256_after": "c60dbfac44572e5606f08e07edce54745d745c7bc7e82e5c564a169d559351a5",
+   "bytes_before": 6890,
+   "bytes_after": 7287
+  },
+  {
+   "path": "app/src/main/res/menu/menu_search.xml",
+   "action": "modify",
+   "sha256_before": "f891eb1a8d0c5ea0741417e0dfbbaf8663ddc6bd73c204c0e21a626d3d0f6c08",
+   "sha256_after": "44dc47db71262413e9df040a8bd215c33f8a8f0008041862e0073a8790911ac0",
+   "bytes_before": 388,
+   "bytes_after": 401
+  },
+  {
+   "path": "app/src/main/res/menu/smali_navigation_menu.xml",
+   "action": "modify",
+   "sha256_before": "f2c6d685f4eee6ba149f38f65ba860fd2c128af35d3737cb3de71a77ea26e61f",
+   "sha256_after": "c7b7f0eabbee7e557f55fcd3bbe1caf7f99112e98cc71526e846b14407d2e243",
+   "bytes_before": 943,
+   "bytes_after": 956
+  },
+  {
+   "path": "app/src/main/res/values/strings.xml",
+   "action": "modify",
+   "sha256_before": "718e8b445fbbcd8e162739aea06b356fe2a0a96944f4fd1adf1b9cc3606cd3ed",
+   "sha256_after": "5143ec636f26f0693258528d30a814c2155661d129a6f672410def3a398f20f6",
+   "bytes_before": 261827,
+   "bytes_after": 265544
+  },
+  {
+   "path": "app/src/main/res/values-ar/strings.xml",
+   "action": "modify",
+   "sha256_before": "7545ea5ae9c52810bdc70c00404d03f287c641f039423f4a9d6b29361cd2d1ce",
+   "sha256_after": "eb51bd3c0f4aa212e17632d672502cb23c15d15694c8276853b439e615d39763",
+   "bytes_before": 317381,
+   "bytes_after": 321742
+  },
+  {
+   "path": "app/src/main/res/values-ar/aapt2_strings.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "449c300367f83be5b95973caeb2d7e3dffc7591421dd4d2180af7877035b8b47",
+   "bytes_before": 0,
+   "bytes_after": 3400
+  },
+  {
+   "path": "app/src/main/res/values-ar/arrays.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "28137666eeed69685bcd6e91806f7392b8b8cc7d562702028298bf5b2fe2a92d",
+   "bytes_before": 0,
+   "bytes_after": 1199
+  },
+  {
+   "path": "app/src/main/res/values-ar/editor_partition_strings.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "35f786fac16dbd3f74be588c8575523c6380830af9f1d3c59a5e1f03b40faa25",
+   "bytes_before": 0,
+   "bytes_after": 10661
+  },
+  {
+   "path": "app/src/main/res/values-ar/file_manager_updates.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "04c683dab90ec85cc094d3420d604264cb0a2b1824fe561c5d1b7566bb601699",
+   "bytes_before": 0,
+   "bytes_after": 4715
+  },
+  {
+   "path": "app/src/main/res/values-ar/lan_strings.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "9cf60b4304f17e52f44d1353dee64de5393da3a136120c02680b7cb3ba697094",
+   "bytes_before": 0,
+   "bytes_after": 3308
+  },
+  {
+   "path": "app/src/main/res/values-ar/native_re_strings.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "7727a15a542f9f2c60f5fe207baf1a2841b7b1b25c3ce387a4153a8a4ec0ecc0",
+   "bytes_before": 0,
+   "bytes_after": 401
+  },
+  {
+   "path": "app/src/main/res/values-ar/network_strings.xml",
+   "action": "new",
+   "sha256_before": null,
+   "sha256_after": "8424da2a2fbb17bd5a8ec673502278ae199f7fea2ebf5adeabdbe9fe246319a4",
+   "bytes_before": 0,
+   "bytes_after": 15259
+  }
+ ]
+}
