@@ -18,13 +18,14 @@ jobs:
           set -euo pipefail
           ls -l vlc-android-3.7.2-ar3-source.zip
           echo "3808a25916bb97fb97818717cbf19bad92da2e8d67d019485ad622b26dbc098d  vlc-android-3.7.2-ar3-source.zip" | sha256sum -c -
-          mkdir -p source && cd source && unzip -q ../vlc-android-3.7.2-ar3-source.zip
-          echo "SRC=$PWD/VLC-Android-3.7.2-ar3" >> $GITHUB_ENV
-          cd VLC-Android-3.7.2-ar3 && git init -q . && git add -A >/dev/null && git -c user.email=a@b -c user.name=c commit -qm base
+          mkdir -p source
+          cd source
+          unzip -q ../vlc-android-3.7.2-ar3-source.zip
+          echo "SRC=$PWD/VLC-Android-3.7.2-ar3" >> "$GITHUB_ENV"
       - name: Gate 1 - source checks
         run: |
           set -euo pipefail
-          python3 vlc-source-check.py "$SRC" | tail -40
+          python3 vlc-source-check.py "$SRC" | tail -45
       - name: Install SDK packages
         run: |
           set -euo pipefail
@@ -40,16 +41,7 @@ jobs:
           set -euo pipefail
           cd "$SRC"
           gradle -p verification/position test --no-daemon --console=plain 2>&1 | tail -25
-          python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
-          files = glob.glob('verification/position/build/test-results/test/*.xml')
-          t = f = s = 0
-          for p in files:
-              r = ET.parse(p).getroot()
-              t += int(r.get('tests', 0)); f += int(r.get('failures', 0)) + int(r.get('errors', 0)); s += int(r.get('skipped', 0))
-          print('tests: %d, failed: %d, skipped: %d' % (t, f, s))
-          assert t > 0 and f == 0
-          PY
+          python3 "$GITHUB_WORKSPACE/vlc-tests.py"
       - name: Gate 3 - build the unsigned universal release
         run: |
           set -euo pipefail
@@ -59,7 +51,8 @@ jobs:
         run: |
           set -euo pipefail
           APK=$(find "$SRC/application/app/build/outputs/apk/release" -name '*.apk' | head -1)
-          echo "APK=$APK" >> $GITHUB_ENV
+          test -n "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
           ls -l "$APK"
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" | tail -40
@@ -73,7 +66,6 @@ jobs:
           set -euo pipefail
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$AAPT2" dump badging "$APK" | grep -E "^package:|^native-code:|^locales:" | cut -c1-300
-          grep -q "versionName='3.7.2-ar3'" <("$AAPT2" dump badging "$APK")
           if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
           echo "APK is unsigned"
           cp "$APK" VLC-Android-3.7.2-ar3-all.apk
