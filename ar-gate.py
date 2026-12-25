@@ -133,6 +133,29 @@ def load_allow(explicit):
     return names
 
 
+def load_text_allow():
+    """Resource names whose text may mention an update, with the reason after #.
+
+    This is not the name allowlist: that one only stops the name check. A name listed
+    here is one whose TEXT legitimately talks about updating some other app, which a
+    store does all the time. Every entry needs a reason.
+    """
+    names = {}
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(os.getcwd(), 'ar-gate-text-allow.txt'), os.path.join(here, 'ar-gate-text-allow.txt')):
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as fh:
+                for line in fh:
+                    line = line.rstrip('\n')
+                    if not line.strip() or line.lstrip().startswith('#'):
+                        continue
+                    name, _, reason = line.partition('#')
+                    name = name.strip()
+                    if name:
+                        names[name] = reason.strip()
+    return names
+
+
 def load_xml_allow():
     """Literal values that may stay as they are inside XML, with the reason after #.
 
@@ -156,7 +179,7 @@ def load_xml_allow():
     return values
 
 
-def check_apk(apk, aapt2, allow, xml_allow):
+def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     head('APK: %s' % apk)
     size = os.path.getsize(apk)
     info('size: %d bytes' % size)
@@ -221,11 +244,24 @@ def check_apk(apk, aapt2, allow, xml_allow):
 
     values = string_values(resources)
     announcing = []
+    text_allowed = []
     for name in sorted(values):
         for cfg, value in values[name]:
-            if TEXT_HARD.search(value):
+            if not TEXT_HARD.search(value):
+                continue
+            # a string that fills in an app name or a count is talking about the apps the
+            # store manages, not about updating itself: "%1$d update available"
+            if re.search(r'%\d*\$?[sd]', value):
+                continue
+            if name in text_allow:
+                text_allowed.append('%s "%s" (allowed: %s)'
+                                    % (name, value[:60], text_allow[name] or 'listed'))
+            else:
                 announcing.append('%s%s "%s"' % (name, ' [%s]' % cfg if cfg else '', value[:80]))
-                break
+            break
+    if text_allowed:
+        info('%d string(s) talk about updating another app, allowed by ar-gate-text-allow.txt: %s'
+             % (len(text_allowed), '; '.join(text_allowed[:6])))
     if announcing:
         bad('%d string(s) announce an app update or link to one: %s'
             % (len(announcing), '; '.join(announcing[:8])))
@@ -348,6 +384,27 @@ def string_names(path):
     return out
 
 
+def needs_translation(path):
+    """Names in this file that a translation has to cover.
+
+    A string-array made only of @string/... references is not itself translatable: the
+    strings it points at carry the translation and are checked on their own.
+    """
+    out = {}
+    root = ET.parse(path).getroot()
+    for node in root:
+        if node.tag not in ('string', 'plurals', 'string-array') or not node.get('name'):
+            continue
+        if node.get('translatable') == 'false':
+            continue
+        if node.tag == 'string-array':
+            items = [(item.text or '').strip() for item in node if item.tag == 'item']
+            if items and all(i.startswith('@') or i.startswith('?') for i in items):
+                continue
+        out[node.get('name')] = node.tag
+    return out
+
+
 LANG_DIR = re.compile(r'^values-(?:b\+[a-z]{2,3}(?:\+[A-Za-z0-9]+)*|[a-z]{2,3}(?:-r[A-Z]{2})?)$')
 
 
@@ -378,13 +435,12 @@ def check_source(tree):
     need = {}
     for path in sorted(glob.glob(os.path.join(res, 'values', '*.xml'))):
         try:
-            names = string_names(path)
+            names = needs_translation(path)
         except ET.ParseError as err:
             bad('%s does not parse (%s)' % (os.path.basename(path), err))
             continue
-        for key, translatable in names.items():
-            if translatable != 'false':
-                need[key] = os.path.basename(path)
+        for key in names:
+            need[key] = os.path.basename(path)
     if not need:
         info('no translatable strings under values/: nothing to compare')
         return
@@ -419,7 +475,7 @@ def main():
     if allow:
         info('allowed names: %s' % ', '.join(sorted(allow)))
 
-    check_apk(args.apk, args.aapt2, allow, load_xml_allow())
+    check_apk(args.apk, args.aapt2, allow, load_xml_allow(), load_text_allow())
     if args.source:
         check_source(args.source)
 

@@ -1,0 +1,7 @@
+# Resource names whose TEXT may talk about updating something, with the reason after #.
+# Only for strings about updating OTHER apps (a store manages updates for the user's apps)
+# or about a condition that blocks an update. A string that offers an update of this app
+# itself, or announces a newer version of this app, is never allowed here.
+
+update_available                    # Aurora Store: the bare label of the store's updates counter; the same name is in ar-gate-allow.txt
+download_signing_key_rotated        # Aurora Store: shown on another app's detail page when that app changed its signing key and needs a Google sign-in to update it
