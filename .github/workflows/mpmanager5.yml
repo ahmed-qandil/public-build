@@ -2,9 +2,6 @@
 name: mpmanager-ar5
 on:
   push:
-    paths:
-      - 'mp-manager-1.1.4-ar5-source.zip'
-      - '.github/workflows/mpmanager.yml'
   workflow_dispatch:
 permissions:
   contents: write
