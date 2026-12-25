@@ -468,7 +468,15 @@ def needs_translation(path):
             continue
         if node.tag == 'string-array':
             items = [(item.text or '').strip() for item in node if item.tag == 'item']
+            # an array of references carries no text of its own
             if items and all(i.startswith('@') or i.startswith('?') for i in items):
+                continue
+            # a preference-values array holds machine values ("0", "1", "large",
+            # "monospace", "1.5"), never text a user reads: Android convention is the
+            # _values suffix, and a list of bare numbers is technical by definition
+            if node.get('name', '').endswith('_values'):
+                continue
+            if items and all(re.fullmatch(r'[0-9.]+', i) for i in items):
                 continue
         out[node.get('name')] = node.tag
     return out
