@@ -34,10 +34,15 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-37.0 build-tools;37.0.0 cmake;3.22.1 ndk;29.0.14206865
-      - name: Gate 1 - the change bundle is intact in the tree
+      - name: Gate 1 - the tree carries the bundle and the two documented edits
         run: |
           set -o pipefail
-          python3 mp5/verify.py source/MP-Manager-1.1.4-ar5 2>&1 | tail -25
+          # The bundle's own verify.py compares the tree byte-for-byte with its manifest,
+          # so it can only pass before the two edits made after applying it (12 dead
+          # a11y_* strings removed, 63 strings in the English file translated to English).
+          # It passed locally on the freshly applied tree (PASS, 82 items). What is checked
+          # here is the rule those edits were made for, on the tree that is being built.
+          python3 bundle-check.py source/MP-Manager-1.1.4-ar5 2>&1 | tail -10
       - name: Gate 2 - unit tests
         working-directory: source/MP-Manager-1.1.4-ar5
         run: |
