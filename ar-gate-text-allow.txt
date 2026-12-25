@@ -1,7 +1,15 @@
 # Resource names whose TEXT may talk about updating something, with the reason after #.
-# Only for strings about updating OTHER apps (a store manages updates for the user's apps)
-# or about a condition that blocks an update. A string that offers an update of this app
-# itself, or announces a newer version of this app, is never allowed here.
+# Format: package:name  # reason      (a bare name applies to every app and needs a very
+# good reason). Only for strings about updating OTHER apps (a store manages updates for
+# the user's apps, an installer installs someone else's APK, a client shows a repo's
+# releases) or about a condition that blocks an install. A string that offers an update
+# of this app itself, or announces a newer version of this app, is never allowed here.
 
-update_available                    # Aurora Store: the bare label of the store's updates counter; the same name is in ar-gate-allow.txt
-download_signing_key_rotated        # Aurora Store: shown on another app's detail page when that app changed its signing key and needs a Google sign-in to update it
+com.aurora.store:update_available                    # Aurora Store: the bare label of the store's updates counter; the same name is in ar-gate-allow.txt
+com.aurora.store:download_signing_key_rotated        # Aurora Store: shown on another app's detail page when that app changed its signing key and needs a Google sign-in to update it
+app.ahmed.openhub:release_new                        # OpenHub: a new release of the repository the user is browsing, not a new version of OpenHub
+app.ahmed.openhub:release_new_title_short            # OpenHub: short form of the same repository release label
+app.pwhs.universalinstaller:install_error_conflict_downgrade_guidance  # Universal Installer: says the APK being installed is older than what is already on the device
+app.pwhs.universalinstaller:install_error_incompatible_sdk_guidance    # Universal Installer: says the APK being installed needs a newer Android than this device runs
+app.pwhs.universalinstaller:install_prompt_notif_downgrade            # Universal Installer: warns that installing will replace a newer version with an older one
+dev.zwander.installwithoptions:install_error_downgrade                # Install with Options: same downgrade warning for the APK being installed

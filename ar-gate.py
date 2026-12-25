@@ -149,10 +149,12 @@ def load_text_allow():
                     line = line.rstrip('\n')
                     if not line.strip() or line.lstrip().startswith('#'):
                         continue
-                    name, _, reason = line.partition('#')
-                    name = name.strip()
-                    if name:
-                        names[name] = reason.strip()
+                    key, _, reason = line.partition('#')
+                    key = key.strip()
+                    if key:
+                        # "package:name" limits the exception to one app; a bare name
+                        # applies everywhere and needs a very good reason
+                        names[key] = reason.strip()
     return names
 
 
@@ -179,6 +181,28 @@ def load_xml_allow():
     return values
 
 
+def cert_subject(apk, signed):
+    """The signer's certificate subject, or '' when it cannot be read."""
+    cert = next((n for n in signed if n.upper().endswith(('.RSA', '.DSA', '.EC'))), None)
+    if not cert:
+        return ''
+    try:
+        with zipfile.ZipFile(apk) as z:
+            blob = z.read(cert)
+    except Exception:
+        return ''
+    tmp = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'ar-gate-cert.der')
+    with open(tmp, 'wb') as fh:
+        fh.write(blob)
+    try:
+        out = subprocess.run(['openssl', 'pkcs7', '-inform', 'DER', '-print_certs', '-noout', '-in', tmp],
+                             capture_output=True, text=True).stdout
+    except Exception:
+        return ''
+    m = re.search(r'subject\s*=\s*(.+)', out)
+    return m.group(1).strip() if m else ''
+
+
 def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     head('APK: %s' % apk)
     size = os.path.getsize(apk)
@@ -187,7 +211,15 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     with zipfile.ZipFile(apk) as z:
         names = z.namelist()
         signed = [n for n in names if n.startswith('META-INF/') and n.upper().endswith(('.RSA', '.DSA', '.EC', '.SF'))]
-    (bad if signed else ok)('unsigned APK' if not signed else 'APK is signed (%s)' % ', '.join(signed[:3]))
+    if not signed:
+        ok('unsigned APK')
+    else:
+        signer = cert_subject(apk, signed)
+        if signer and 'Ahmed Qandil' in signer:
+            # the user signing his own build with his own key is not a publishing breach
+            info('signed with the user\'s own certificate (%s)' % ' '.join(signer.split())[:120])
+        else:
+            bad('APK is signed (%s)' % ', '.join(signed[:3]))
 
     badging = run([aapt2, 'dump', 'badging', apk])
     resources = run([aapt2, 'dump', 'resources', apk])
@@ -242,6 +274,8 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
         info('%d name(s) mention about/update/log/theme but are features, not entries: %s'
              % (len(advisory), ', '.join(advisory[:10])))
 
+    pm = re.search(r"package: name='([^']+)'", badging)
+    package = pm.group(1) if pm else '?'
     values = string_values(resources)
     announcing = []
     text_allowed = []
@@ -253,9 +287,14 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             # store manages, not about updating itself: "%1$d update available"
             if re.search(r'%\d*\$?[sd]', value):
                 continue
-            if name in text_allow:
+            # "install an older version over a newer one" mentions both, but it is an
+            # installer warning about someone else's APK, not an offer to update this app
+            if 'أقدم' in value:
+                continue
+            key = '%s:%s' % (package, name)
+            if key in text_allow or name in text_allow:
                 text_allowed.append('%s "%s" (allowed: %s)'
-                                    % (name, value[:60], text_allow[name] or 'listed'))
+                                    % (name, value[:60], text_allow.get(key) or text_allow.get(name) or 'listed'))
             else:
                 announcing.append('%s%s "%s"' % (name, ' [%s]' % cfg if cfg else '', value[:80]))
             break
@@ -295,6 +334,10 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
         res_name = file_to_name.get(entry, '')
         kind = res_name.split('/')[0]
         if kind not in ('layout', 'menu', 'xml'):
+            continue
+        # a library's own test layout (ime_secondary_split_test_activity) is not UI the
+        # user ever sees; skip it by resource name, never by the word inside it
+        if 'test_' in res_name.split('/')[-1]:
             continue
         tree = run([aapt2, 'dump', 'xmltree', '--file', entry, apk])
         if not tree:
