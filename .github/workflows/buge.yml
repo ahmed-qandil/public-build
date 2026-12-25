@@ -16,7 +16,7 @@ jobs:
       - name: Unpack the exact source
         run: |
           set -euo pipefail
-          echo "e1298c3b5716e06ad2f9874fa3d3d5b7ee54ab9c83810c82468857d44f903df3  buge-14.106.173-ar1-source.zip" | sha256sum -c -
+          echo "05150f7bcb85e281f07d8d5e3783befce91d857f04a0ce65e697ab304371b46f  buge-14.106.173-ar1-source.zip" | sha256sum -c -
           mkdir -p source && cd source && unzip -q ../buge-14.106.173-ar1-source.zip
           echo "SRC=$PWD/Buge-App-Manager-14.106.173-ar1" >> "$GITHUB_ENV"
           touch "$PWD/Buge-App-Manager-14.106.173-ar1/local.properties"
@@ -32,7 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SRC"
+          set +e
           ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tail -30
+          rc=${PIPESTATUS[0]}
+          REPORT=$(find "$SRC/app/build" -name 'lint-results-debug.txt' | head -1)
+          if [ -n "$REPORT" ]; then echo "===== full lint report ====="; grep -E "Error:" "$REPORT" | head -60; fi
+          exit $rc
       - name: Gate 4 - build the release APK
         run: |
           set -euo pipefail
