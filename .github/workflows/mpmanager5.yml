@@ -1,3 +1,4 @@
+# re-run note: 2026-12-25 15:17 - same verified source zip, Gate 1 runs the bundle verifier with its manifest
 name: mpmanager-ar5
 on:
   push:
