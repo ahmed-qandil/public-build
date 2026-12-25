@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l vlc-android-3.7.2-ar3-source.zip
-          echo "96fa6bcbf14ce22478ec6e16da9d539b6b0f35053aace4062050c8a6e383c3ed  vlc-android-3.7.2-ar3-source.zip" | sha256sum -c -
+          echo "90c4825a0752a55f15e8c1bccb4b4c8f2a6d12672c1adc80f05edfacf835b631  vlc-android-3.7.2-ar3-source.zip" | sha256sum -c -
           mkdir -p source
           cd source
           unzip -q ../vlc-android-3.7.2-ar3-source.zip
@@ -72,6 +72,7 @@ jobs:
           sha256sum VLC-Android-3.7.2-ar3-all.apk | tee apk.sha256
           ls -l VLC-Android-3.7.2-ar3-all.apk
       - name: Upload artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vlc-ar3-out

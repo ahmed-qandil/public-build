@@ -357,8 +357,9 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             if TECHNICAL.search(value) or re.fullmatch(r'[A-Z0-9-]{1,6}', value):
                 continue
             words = re.findall(r"[A-Za-z][A-Za-z'’-]+", value)
-            if value in xml_allow:
-                single.append('%s %s="%s" (allowed: %s)' % (res_name, attr, value[:60], xml_allow[value] or 'listed'))
+            if value in xml_allow or value.strip() in xml_allow:
+                reason = xml_allow.get(value) or xml_allow.get(value.strip())
+                single.append('%s %s="%s" (allowed: %s)' % (res_name, attr, value[:60], reason or 'listed'))
             else:
                 prose.append('%s %s="%s"' % (res_name, attr, value[:60]))
     if prose:
