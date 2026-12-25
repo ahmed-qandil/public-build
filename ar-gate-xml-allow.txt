@@ -5,3 +5,4 @@
 Long              # design-time sample for a size selector (Size.LONG / MEDIUM / SHORT enum labels), replaced by the real value at runtime
 TextView          # design-time sample for a method-list row; the adapter fills in the real signature
 Medium Text       # design-time sample text for an editor completion row; the adapter replaces it with the real candidate
+ Ok              # library layout (a bundled AAR ships res/layout/custom_dialog.xml with a placeholder " Ok " button); not this app's UI
