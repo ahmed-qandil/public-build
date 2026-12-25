@@ -4,7 +4,7 @@ import glob
 import sys
 import xml.etree.ElementTree as ET
 
-files = glob.glob('app/build/test-results/testVanillaReleaseUnitTest/*.xml')
+files = glob.glob('app/build/test-results/test*UnitTest/*.xml')
 if not files:
     sys.exit('no test results: the test task did not run')
 total = failed = skipped = 0

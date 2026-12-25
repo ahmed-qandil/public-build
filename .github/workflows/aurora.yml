@@ -48,7 +48,7 @@ jobs:
         working-directory: source/AuroraStore-4.8.6-ar3
         run: |
           set -o pipefail
-          ./gradlew :app:testVanillaReleaseUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" > /tmp/test.log 2>&1 || true
+          ./gradlew :app:test --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" > /tmp/test.log 2>&1 || true
           tail -40 /tmp/test.log
           cp ../../aurora-tests.py .
           python3 aurora-tests.py
