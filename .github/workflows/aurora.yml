@@ -1,3 +1,4 @@
+# re-run note: 2026-12-25 12:43 - same verified source zip, gates re-run with the corrected ar-gate
 name: aurora-ar3
 on:
   push:
