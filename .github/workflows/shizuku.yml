@@ -24,7 +24,9 @@ jobs:
           mkdir -p source && cd source && unzip -q ../shizuku-14.0.47-ar2-source.zip
           echo "SRC=$PWD/shizuku-14.0.47-ar2" >> "$GITHUB_ENV"
       - name: Gate 1 - the app's own custom-source audit
-        run: python3 "$SRC/ci/audit-custom-source.py" && echo "custom source audit: OK"
+        run: |
+          python3 "$SRC/ci/audit-custom-source.py"
+          echo "custom source audit passed"
       - name: Android SDK
         run: |
           set -euo pipefail
