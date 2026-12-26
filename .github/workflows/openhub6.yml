@@ -27,26 +27,26 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SRC"
-          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tail -20
+          ./gradlew :app:testNormalDebugUnitTest --no-daemon --console=plain 2>&1 | tail -20
       - name: Gate 3 - lint (errors fail the build)
         run: |
           set -euo pipefail
           cd "$SRC"
           set +e
-          ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tail -30
+          ./gradlew :app:lintNormalDebug --no-daemon --console=plain 2>&1 | tail -30
           rc=${PIPESTATUS[0]}
-          REPORT=$(find "$SRC/app/build" -name 'lint-results-debug.txt' | head -1)
+          REPORT=$(find "$SRC/app/build" -name 'lint-results-normalDebug.txt' -o -name 'lint-results-debug.txt' | head -1)
           if [ -n "$REPORT" ]; then echo "===== full lint report ====="; grep -E "Error:" "$REPORT" | head -60; fi
           exit $rc
       - name: Gate 4 - build the release APK
         run: |
           set -euo pipefail
           cd "$SRC"
-          ./gradlew :app:assembleRelease --no-daemon --console=plain 2>&1 | tail -25
+          ./gradlew :app:assembleNormalRelease --no-daemon --console=plain 2>&1 | tail -25
       - name: Gate 5 - shared Arabic gate on the built APK
         run: |
           set -euo pipefail
-          APK=$(find "$SRC/app/build/outputs/apk/release" -name '*.apk' | head -1)
+          APK=$(find "$SRC/app/build/outputs/apk" -path "*normal*release*" -name "*.apk" | head -1)
           test -n "$APK"
           echo "APK=$APK" >> "$GITHUB_ENV"
           ls -l "$APK"
