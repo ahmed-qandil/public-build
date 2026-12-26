@@ -459,8 +459,14 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             elif block is not None and (':text(' in st or ':hint(' in st):
                 block[3] = True
             elif block is not None and 'importantForAccessibility' in st:
-                # aapt2 writes the enum as its integer: 2 is "no", 4 is "noHideDescendants"
-                if '=0x2' in st or '=0x4' in st or '=no' in st or '="no"' in st:
+                # aapt2 writes the enum as an integer, often zero padded: 2 is "no",
+                # 4 is "noHideDescendants". Read the number, do not match its spelling.
+                raw = st.rsplit('=', 1)[-1].strip() if '=' in st else ''
+                try:
+                    iv = int(raw, 16) if raw.lower().startswith('0x') else int(raw)
+                except ValueError:
+                    iv = None
+                if iv in (2, 4) or 'no' in raw:
                     block[4] = True
         close(block)
         if found:
