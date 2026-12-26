@@ -27,22 +27,30 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SRC"
-          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tail -20
+          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -15
+          python3 "$GITHUB_WORKSPACE/mdpc-test-count.py"
       - name: Gate 3 - lint (errors fail the build)
         run: |
           set -euo pipefail
           cd "$SRC"
           set +e
-          ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tail -30
+          ./gradlew :app:lintDebug --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -15
           rc=${PIPESTATUS[0]}
           REPORT=$(find "$SRC/app/build" -name 'lint-results-debug.txt' | head -1)
-          if [ -n "$REPORT" ]; then echo "===== full lint report ====="; grep -E "Error:" "$REPORT" | head -60; fi
+          if [ -n "$REPORT" ]; then
+            echo "LINT: $(grep -c 'Error:' "$REPORT") errors, $(grep -c 'Warning:' "$REPORT") warnings"
+            echo "===== every lint error ====="
+            grep 'Error:' "$REPORT" | head -60
+          else
+            echo "no lint text report found"
+          fi
+          echo "lint exit code: $rc"
           exit $rc
       - name: Gate 4 - build the release APK
         run: |
           set -euo pipefail
           cd "$SRC"
-          ./gradlew :app:assembleRelease --no-daemon --console=plain 2>&1 | tail -25
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -25
       - name: Gate 5 - shared Arabic gate on the built APK
         run: |
           set -euo pipefail
