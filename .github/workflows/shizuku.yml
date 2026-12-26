@@ -20,7 +20,7 @@ jobs:
       - name: Unpack the exact source
         run: |
           set -euo pipefail
-          echo "1a9207b4851889a837d007104b43d73cd51f28e87fa4356d1186ab70befd85eb  shizuku-14.0.47-ar3-source.zip" | sha256sum -c -
+          echo "80297eba593bc913634e23f5d9f13013ac084c06e4f83d71bc7c276817512552  shizuku-14.0.47-ar3-source.zip" | sha256sum -c -
           mkdir -p source && cd source && unzip -q ../shizuku-14.0.47-ar3-source.zip
           echo "SRC=$PWD/shizuku-14.0.47-ar3" >> "$GITHUB_ENV"
       - name: Gate 1 - the app's own custom-source audit
