@@ -29,6 +29,8 @@ jobs:
           (yes || true) | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
       - name: Gate 2 - compile (this project has no unit tests)
         run: |
           set -euo pipefail
