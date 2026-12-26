@@ -5,3 +5,14 @@
 Long              # design-time sample for a size selector (Size.LONG / MEDIUM / SHORT enum labels), replaced by the real value at runtime
 TextView          # design-time sample for a method-list row; the adapter fills in the real signature
 Medium Text       # design-time sample text for an editor completion row; the adapter replaces it with the real candidate
+# OpenHub: design-time sample text in adapter item layouts. Every one of these is replaced
+# at bind time (the repository, issue, commit, event, comment and profile rows), and the
+# approved change list for 3.19.0-ar6 says to leave them as they are.
+OpenHub                      # sample repository name in the item rows, replaced by the adapter
+OpenHub description          # sample repository description, replaced by the adapter
+An android client for GitHub. # sample repository description in the nav header, replaced at runtime
+CommitFilesFragment.java     # sample file name in the commit-files row, replaced by the adapter
+Rays yu                      # sample user name in the profile header, replaced at runtime
+ThirtyDegreesRay             # sample user login in the trace rows, replaced by the adapter
+owner                        # sample repository owner, replaced by the adapter
+3 hours ago                  # sample timestamp, replaced by the adapter
