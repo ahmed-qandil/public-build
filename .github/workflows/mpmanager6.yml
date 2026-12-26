@@ -1,4 +1,4 @@
-# re-run note: 2026-12-26 19:15 - source zip rebuilt after the Gate 2 compile fix (R import in FlutterSslPatcher, context.getString in PrivacyAuditDialog); Gate 1 runs the bundle verifier with its manifest
+# re-run note: 2026-12-26 20:10 - source zip rebuilt so BUILD-MANIFEST.sha256 covers the shipped NOTES (5233/5233 OK), and Gate 1 now runs sha256sum -c on that manifest
 name: mpmanager-ar6
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l mp-manager-1.1.4-ar6-source.zip
-          echo "3e0ccef456903e282a64e627a6d9537fbe36ee309d7fe60cc66193ddfc085016  mp-manager-1.1.4-ar6-source.zip" | sha256sum -c -
+          echo "42c4c438c10a6b5b192898eb276b8d72cd6dd3410dc4028531daf1c209d79b1f  mp-manager-1.1.4-ar6-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q mp-manager-1.1.4-ar6-source.zip -d source
           test -d source/MP-Manager-1.1.4-ar6
@@ -43,6 +43,12 @@ jobs:
           # It passed locally on the freshly applied tree (PASS, 82 items). What is checked
           # here is the rule those edits were made for, on the tree that is being built.
           python3 bundle-check.py source/MP-Manager-1.1.4-ar6 2>&1 | tail -10
+          # the tree's own manifest must describe the tree that is being built,
+          # NOTES included: every file, byte for byte
+          cd source/MP-Manager-1.1.4-ar6
+          sha256sum -c BUILD-MANIFEST.sha256 > /tmp/manifest.log 2>&1
+          echo "manifest: $(grep -c ': OK$' /tmp/manifest.log) files OK"
+          test "$(grep -c ': OK$' /tmp/manifest.log)" -eq 5233
       - name: Gate 2 - unit tests
         working-directory: source/MP-Manager-1.1.4-ar6
         run: |
