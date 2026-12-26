@@ -24,6 +24,11 @@ What it fails on
 With --source it also checks the tree:
   arabic      only values-ar next to values (no other language folder)
   parity      every translatable string in values/strings*.xml has an Arabic entry
+  compose     every control in Kotlin code carries a name: an icon button whose icon has no
+              contentDescription, an icon that is itself the control, and a clickable row with
+              nothing readable in it are listed per file and line. The APK checks above read
+              compiled layouts, so a Compose screen - whose labels live in Kotlin - is invisible
+              to them; this is the half that sees it. Skipped only when the tree has no Kotlin.
 """
 
 import argparse
@@ -635,6 +640,121 @@ def check_source(tree, res=None):
             % (len(missing), len(need), ', '.join(missing[:8]), ', ...' if len(missing) > 8 else ''))
     else:
         ok('%d translatable strings, Arabic complete across %d values-ar file(s)' % (len(need), len(ar_files)))
+    check_compose(tree)
+
+
+
+COMPOSE_BUTTONS = re.compile(
+    r'\b(IconButton|FilledIconButton|OutlinedIconButton|IconToggleButton|FilledIconToggleButton|'
+    r'OutlinedIconToggleButton|SmallFloatingActionButton|FloatingActionButton|ExtendedFloatingActionButton)\s*\(')
+
+
+def _balanced(src, i, open_c, close_c):
+    """Return the text of the balanced block that starts at src[i] == open_c."""
+    depth = 0
+    j = i
+    while j < len(src):
+        c = src[j]
+        if c == open_c:
+            depth += 1
+        elif c == close_c:
+            depth -= 1
+            if depth == 0:
+                return src[i:j + 1], j + 1
+        j += 1
+    return src[i:], len(src)
+
+
+def _call_body(src, paren_start):
+    """A composable call's arguments plus its trailing content lambda."""
+    args, after = _balanced(src, paren_start, '(', ')')
+    k = after
+    while k < len(src) and src[k] in ' \n\t':
+        k += 1
+    if k < len(src) and src[k] == '{':
+        lam, _ = _balanced(src, k, '{', '}')
+        return args + lam
+    return args
+
+
+def _enclosing_call(src, pos):
+    """The innermost call that contains pos: its name, its arguments and its content lambda.
+
+    A clickable row is named by what it draws, and what it draws is the call's trailing lambda,
+    so the lambda counts as part of the call. A `.clickable` in a Modifier builder belongs to
+    whatever composable the builder is applied to, and no call encloses it here - that case is
+    left alone rather than guessed at.
+    """
+    best = None
+    for m in re.finditer(r'\b([A-Z][A-Za-z0-9_]*)\s*\(', src[:pos]):
+        args, after = _balanced(src, m.end() - 1, '(', ')')
+        k = after
+        while k < len(src) and src[k] in ' \n\t':
+            k += 1
+        body = args
+        end = after
+        if k < len(src) and src[k] == '{':
+            lam, end = _balanced(src, k, '{', '}')
+            body += lam
+        if end > pos:
+            best = (m.group(1), body)
+    return best if best else ('', '')
+
+
+def check_compose(tree):
+    """Every control in Compose code carries a name a screen reader can read.
+
+    The APK gate reads compiled layouts, so a Compose screen is invisible to it: its labels are
+    written in Kotlin, not in XML. This reads the Kotlin instead - every icon button, every icon
+    that is itself the control, and every clickable row - and fails when one has nothing to read.
+    """
+    kt = sorted(glob.glob(os.path.join(tree, '**', '*.kt'), recursive=True))
+    if not kt:
+        info('no Kotlin sources under %s: Compose checks skipped' % tree)
+        return
+    head('compose: every control in code carries a name')
+    buttons, icons, rows = [], [], []
+    for path in kt:
+        try:
+            src = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        rel = os.path.relpath(path, tree)
+        for m in COMPOSE_BUTTONS.finditer(src):
+            body = _call_body(src, m.end() - 1)
+            named = re.search(r'contentDescription\s*=\s*(?!null)\S', body) or re.search(r'\bText\s*\(', body)
+            if re.search(r'\bIcon\s*\(|\bImage\s*\(', body) and not named:
+                buttons.append('%s:%d %s' % (rel, src[:m.start()].count('\n') + 1, m.group(1)))
+        for m in re.finditer(r'\b(Icon|Image)\s*\(', src):
+            body = _call_body(src, m.end() - 1)
+            if re.search(r'contentDescription\s*=\s*null', body) and re.search(r'clickable|onClick', body):
+                icons.append('%s:%d' % (rel, src[:m.start()].count('\n') + 1))
+        for m in re.finditer(r'\b(Card|ElevatedCard|OutlinedCard|Surface|ListItem|SegmentedListItem|'
+                             r'SegmentedCard|PillButton|PillButtonQuiet)\s*\(', src):
+            body = _call_body(src, m.end() - 1)
+            if not re.search(r'\bonClick\s*=', body):
+                continue
+            # A wrapper that forwards its own parameter (`onClick = onClick`) draws whatever the
+            # caller gave it, so there is nothing here to judge: the caller's row carries the text.
+            if re.search(r'\bonClick\s*=\s*[A-Za-z_][A-Za-z0-9_]*\s*[,)]', body):
+                continue
+            if re.search(r'\bText\s*\(|contentDescription|semantics\s*\{', body):
+                continue
+            rows.append('%s:%d %s(onClick)' % (rel, src[:m.start()].count('\n') + 1, m.group(1)))
+        for m in re.finditer(r'\.(clickable|combinedClickable)\s*(\([^)]*\))?\s*\{', src):
+            lam, _ = _balanced(src, src.find('{', m.start()), '{', '}')
+            if re.search(r'\bText\s*\(|contentDescription|semantics\s*\{', lam):
+                continue
+            name, body = _enclosing_call(src, m.start())
+            if not name or re.search(r'\bText\s*\(|contentDescription|semantics\s*\{', body):
+                continue
+            rows.append('%s:%d %s' % (rel, src[:m.start()].count('\n') + 1, name or 'clickable'))
+    for label, items in (('icon button', buttons), ('icon that is the control', icons),
+                         ('clickable row', rows)):
+        if items:
+            bad('%d %s(s) with nothing to read: %s' % (len(items), label, '; '.join(items)))
+        else:
+            ok('every %s in code carries a name' % label)
 
 
 def main():
