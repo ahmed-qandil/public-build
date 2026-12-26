@@ -53,7 +53,7 @@ jobs:
           set -euo pipefail
           cd "$SRC"; chmod +x gradlew
           ./gradlew :manager:testReleaseUnitTest --no-daemon --no-parallel --max-workers=1 \
-            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -15
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -160
           python3 - <<'COUNT'
           import glob, xml.etree.ElementTree as ET
           t = f = e = sk = 0
