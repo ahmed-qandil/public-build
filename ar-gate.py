@@ -158,6 +158,24 @@ def load_text_allow():
     return names
 
 
+def load_widget_allow():
+    """Custom widget class names (simple name) whose accessibility name is set in code."""
+    values = {}
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(os.getcwd(), 'ar-gate-widgets-allow.txt'), os.path.join(here, 'ar-gate-widgets-allow.txt')):
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as fh:
+                for line in fh:
+                    line = line.rstrip('\n')
+                    if not line.strip() or line.lstrip().startswith('#'):
+                        continue
+                    value, _, reason = line.partition('#')
+                    value = value.strip()
+                    if value:
+                        values[value] = reason.strip()
+    return values
+
+
 def load_xml_allow():
     """Literal values that may stay as they are inside XML, with the reason after #.
 
@@ -377,12 +395,19 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     # because the listener usually lives in code
     # ImageView is not here on purpose: it is only pressable when the layout sets
     # clickable, which the count already reads. A decorative image is not a control.
+    # A widget class the app wrote itself: its name usually comes from code, so the
+    # element cannot be judged from the XML alone. Flagged for review, and failed when
+    # nothing in the layout or in ar-gate-widgets-allow.txt explains where its name comes from.
+    LIBRARY_CLASS = re.compile(r'^(android\.|androidx\.|com\.google\.|com\.android\.|org\.vlc\.|io\.github\.|org\.videolan\.)', re.I)
     CLICKABLE_TAGS = {
         'Button', 'ImageButton', 'FloatingActionButton', 'CheckBox', 'RadioButton',
         'Switch', 'SwitchCompat', 'SwitchMaterial', 'Chip', 'MaterialButton', 'AppCompatButton',
         'MaterialButtonToggleGroup', 'TextInputLayout', 'TabLayout', 'SeekBar', 'Spinner',
     }
     layouts = [n for n in names if file_to_name.get(n, '').startswith('layout/')]
+    widget_allow = load_widget_allow()
+    custom_widgets = []
+    custom_unnamed = []
     unlabeled = []
     library_unlabeled = []
     inspected = 0
@@ -408,6 +433,13 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             # accessibility scope: anything a user can press that a screen reader cannot
             # name, whether or not the layout says clickable (a listener in code makes it
             # clickable too). Reported, never failed.
+            simple = tag.split('.')[-1]
+            if '.' in tag and not LIBRARY_CLASS.match(tag):
+                if not labeled and not has_text and not a11y_off:
+                    if simple in widget_allow:
+                        custom_widgets.append('%s (%s: %s)' % (simple, res_name, widget_allow[simple]))
+                    else:
+                        custom_unnamed.append('%s (%s)' % (simple, res_name))
             if (clickable or tag in CLICKABLE_TAGS) and not labeled and not has_text and not a11y_off:
                 if LIBRARY.match(res_name.split('/')[-1]):
                     a11y_lib += 1
@@ -437,6 +469,15 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             % (len(unlabeled), ', '.join(unlabeled[:10])))
     else:
         ok('every icon control in the app\'s own layouts is named')
+    if custom_widgets:
+        info('%d custom widget(s) whose name comes from code: %s'
+             % (len(custom_widgets), '; '.join(sorted(set(custom_widgets))[:8])))
+    if custom_unnamed:
+        bad('%d custom widget(s) in layouts with no text, no contentDescription and no entry in '
+            'ar-gate-widgets-allow.txt: %s'
+            % (len(custom_unnamed), '; '.join(sorted(set(custom_unnamed))[:10])))
+    else:
+        ok('every custom widget in a layout is accounted for')
     if library_unlabeled:
         info('library layouts with unlabeled icon controls (a library file, not ours): %s'
              % ', '.join(library_unlabeled[:6]))

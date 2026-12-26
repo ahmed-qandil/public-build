@@ -1,0 +1,6 @@
+# Custom widget classes in layouts whose accessibility name is set in code, or which are
+# not controls at all. One class per line, with the reason after #.
+ToastAbleImageButton            # names itself from toast_text in init(): setContentDescription(toastText)
+ZoomAbleFloatingActionButton    # each screen sets its contentDescription when it sets the icon (RepoFilesFragment, ActionsActivity, ReleasesActivity, MilestonesActivity)
+CodeWebView                     # a WebView: the document inside is what the reader reads; the view itself is not a control
+ContextMenuRecyclerView         # a list container: its rows carry the text
