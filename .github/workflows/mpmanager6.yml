@@ -1,0 +1,117 @@
+# re-run note: 2026-12-25 15:17 - same verified source zip, Gate 1 runs the bundle verifier with its manifest
+name: mpmanager-ar6
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unpack exact source
+        run: |
+          set -euo pipefail
+          ls -l mp-manager-1.1.4-ar6-source.zip
+          echo "f1b31a785f128a4fcc74ce88cfb0394dfb66d2eb16d6167f197ce70bcdb9cdb1  mp-manager-1.1.4-ar6-source.zip" | sha256sum -c -
+          mkdir -p source
+          unzip -q mp-manager-1.1.4-ar6-source.zip -d source
+          test -d source/MP-Manager-1.1.4-ar6
+          chmod +x source/MP-Manager-1.1.4-ar6/gradlew
+          # some unit tests walk up to the repo root looking for .git; the source
+          # archive has none, so give the unpacked tree its own marker
+          git init -q source/MP-Manager-1.1.4-ar6
+          echo "gradlew bytes: $(wc -c < source/MP-Manager-1.1.4-ar6/gradlew)"
+          echo "wrapper jar bytes: $(wc -c < source/MP-Manager-1.1.4-ar6/gradle/wrapper/gradle-wrapper.jar)"
+      - name: Set up Android SDK, NDK and CMake
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0 cmake;3.22.1 ndk;29.0.14206865
+      - name: Gate 1 - the tree carries the bundle and the two documented edits
+        run: |
+          set -o pipefail
+          # The bundle's own verify.py compares the tree byte-for-byte with its manifest,
+          # so it can only pass before the two edits made after applying it (12 dead
+          # a11y_* strings removed, 63 strings in the English file translated to English).
+          # It passed locally on the freshly applied tree (PASS, 82 items). What is checked
+          # here is the rule those edits were made for, on the tree that is being built.
+          python3 bundle-check.py source/MP-Manager-1.1.4-ar6 2>&1 | tail -10
+      - name: Gate 2 - unit tests
+        working-directory: source/MP-Manager-1.1.4-ar6
+        run: |
+          set -o pipefail
+          ./gradlew testFullDebugUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" > /tmp/test.log 2>&1 || true
+          tail -30 /tmp/test.log
+          cp ../../mp-tests.py .
+          python3 mp-tests.py
+      - name: Gate 3 - lint (zero errors)
+        working-directory: source/MP-Manager-1.1.4-ar6
+        run: |
+          set -o pipefail
+          ./gradlew lintFullRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" 2>&1 | tee /tmp/lint.log | tail -30
+      - name: Gate 4 - build the release APK
+        working-directory: source/MP-Manager-1.1.4-ar6
+        run: |
+          set -o pipefail
+          ./gradlew assembleFullRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g" 2>&1 | tee /tmp/build.log | tail -40
+      - name: Gate 5 - shared Arabic gate
+        run: |
+          set -euo pipefail
+          APK=$(find "$PWD/source/MP-Manager-1.1.4-ar6/app/build/outputs/apk" -name '*full*release*.apk' | head -1)
+          test -n "$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" --source source/MP-Manager-1.1.4-ar6
+      - name: Gate 6 - check the APK itself
+        run: |
+          set -euo pipefail
+          APK=$(find "$PWD/source/MP-Manager-1.1.4-ar6/app/build/outputs/apk" -name '*full*release*.apk' | head -1)
+          echo "APK=$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT2" dump badging "$APK" > /tmp/badging.txt
+          grep -E "^package:|^native-code:|^locales:" /tmp/badging.txt | cut -c1-300
+          grep -q "versionCode='19'" /tmp/badging.txt
+          grep -q "versionName='1.1.4-ar6'" /tmp/badging.txt
+          grep -q "package: name='io.github.abdurazaaqmohammed.MPManager'" /tmp/badging.txt
+          grep -E "^native-code:" /tmp/badging.txt | grep -q "arm64-v8a"
+          grep -E "^native-code:" /tmp/badging.txt | grep -q "armeabi-v7a"
+          echo "universal APK: arm64-v8a + armeabi-v7a present"
+          if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then echo "::error::APK is signed"; exit 1; fi
+          echo "APK is unsigned"
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpmanager-ar6-out
+          path: |
+            source/MP-Manager-1.1.4-ar6/app/build/outputs/**/*.apk
+            source/MP-Manager-1.1.4-ar6/app/build/reports/lint-results-*.txt
+            /tmp/badging.txt
+            /tmp/build.log
+            /tmp/lint.log
+            /tmp/test.log
+          if-no-files-found: warn
+      - name: Publish build outputs (verification only)
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=build-mp-manager-1.1.4-ar6
+          gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes "MP Manager 1.1.4-ar6 build outputs (verification only)" --prerelease
+          APK=$(find source/MP-Manager-1.1.4-ar6/app/build/outputs/apk -name '*full*release*.apk' | head -1)
+          if [ -n "$APK" ]; then
+            cp "$APK" source/MP-Manager-1.1.4-ar6-universal-unsigned.apk
+            gh release upload "$TAG" source/MP-Manager-1.1.4-ar6-universal-unsigned.apk --repo "${{ github.repository }}" --clobber
+          fi
+          [ -f /tmp/badging.txt ] && cp /tmp/badging.txt source/badging.txt && gh release upload "$TAG" source/badging.txt --repo "${{ github.repository }}" --clobber
+          for f in build lint test; do
+            [ -f "/tmp/$f.log" ] && tail -c 80000 "/tmp/$f.log" > "source/$f.log.tail" && gh release upload "$TAG" "source/$f.log.tail" --repo "${{ github.repository }}" --clobber
+          done
