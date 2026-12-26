@@ -4,3 +4,4 @@ ToastAbleImageButton            # names itself from toast_text in init(): setCon
 ZoomAbleFloatingActionButton    # each screen sets its contentDescription when it sets the icon (RepoFilesFragment, ActionsActivity, ReleasesActivity, MilestonesActivity)
 CodeWebView                     # a WebView: the document inside is what the reader reads; the view itself is not a control
 ContextMenuRecyclerView         # a list container: its rows carry the text
+FastScrollerRecyclerView        # a list container: its rows carry the text (same class of widget as ContextMenuRecyclerView)
