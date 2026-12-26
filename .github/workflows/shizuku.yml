@@ -54,6 +54,15 @@ jobs:
           cd "$SRC"; chmod +x gradlew
           ./gradlew :manager:testReleaseUnitTest --no-daemon --no-parallel --max-workers=1 \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -15
+          python3 - <<'COUNT'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = sk = 0
+          for p in glob.glob('manager/build/test-results/testReleaseUnitTest/*.xml'):
+              r = ET.parse(p).getroot()
+              t += int(r.get('tests', 0)); f += int(r.get('failures', 0))
+              e += int(r.get('errors', 0)); sk += int(r.get('skipped', 0))
+          print('TESTS: %d run, %d failed, %d errors, %d skipped' % (t, f, e, sk))
+          COUNT
       - name: Gate 3 - lint (an error fails the build)
         run: |
           set -euo pipefail
@@ -87,11 +96,13 @@ jobs:
         run: |
           set -euo pipefail
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
-          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" \
-            --source "$SRC" --res "$SRC/manager/src/main/res" 2>&1 | tee gate-log.txt | tail -40
+          cd "$SRC"
+          python3 "$GITHUB_WORKSPACE/ar-gate.py" --apk "$APK" --aapt2 "$AAPT2" \
+            --source "$SRC" --res "$SRC/manager/src/main/res" 2>&1 | tee "$GITHUB_WORKSPACE/gate-log.txt" | tail -45
       - name: Gate 7 - version, languages, ABIs
         run: |
           set -euo pipefail
+          cd "$SRC"
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$AAPT2" dump badging "$APK" | grep -E "^package:|^locales:|^native-code:" | cut -c1-200
           "$AAPT2" dump badging "$APK" | grep -q "versionName='14.0.47-ar2'" || { echo "::error::wrong versionName"; exit 1; }
