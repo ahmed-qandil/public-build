@@ -1,0 +1,75 @@
+name: privacy-browser-ar3
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Unpack the exact source
+        run: |
+          set -euo pipefail
+          echo "f2ca181b945edea8ab8be9687869e11ee207f8c3e396fdb6d6adcc3380dbafbf  privacy-browser-3.20.1-ar3-source.zip" | sha256sum -c -
+          mkdir -p source && cd source && unzip -q ../privacy-browser-3.20.1-ar3-source.zip
+          echo "SRC=$PWD/privacy-browser-3.20.1-ar3" >> "$GITHUB_ENV"
+      - name: Gate 1 - source checks
+        run: python3 "$SRC/ci/privacy-source-check.py" "$SRC" | tail -20
+      - name: Android SDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
+          yes | "$SDKM" --licenses > /dev/null
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gate 2 - compile and unit tests
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          chmod +x gradlew
+          ./gradlew :app:assembleStandardDebug --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -15
+          echo "no unit tests exist in this project: this gate proves compilation"
+      - name: Gate 3 - lint (errors fail the build)
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          set +e
+          ./gradlew :app:lintStandardDebug --no-daemon -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g" --console=plain 2>&1 | tail -10
+          rc=${PIPESTATUS[0]}
+          R=$(find "$SRC/app/build" -name 'lint-results-standardDebug.txt' | head -1)
+          [ -n "$R" ] && echo "LINT: $(grep -c 'Error:' "$R") errors, $(grep -c 'Warning:' "$R") warnings"
+          exit $rc
+      - name: Gate 4 - build the release APK
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          ./gradlew :app:assembleStandardRelease --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" 2>&1 | tail -15
+      - name: Gate 5 - the shared Arabic gate on the APK
+        run: |
+          set -euo pipefail
+          APK=$(find "$SRC/app/build/outputs/apk/standard/release" -name '*.apk' | head -1)
+          test -n "$APK"; echo "APK=$APK" >> "$GITHUB_ENV"; ls -l "$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" | tail -30
+      - name: Gate 6 - locales and version
+        run: |
+          set -euo pipefail
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 vlc-locales.py "$APK" "$AAPT2"
+          "$AAPT2" dump badging "$APK" | grep -E "^package:|^locales:" | cut -c1-200
+          "$AAPT2" dump badging "$APK" | grep -q "versionName='3.20.1-ar3'" || { echo "::error::wrong versionName"; exit 1; }
+          cp "$APK" privacy-browser-3.20.1-ar3-unsigned.apk && sha256sum privacy-browser-3.20.1-ar3-unsigned.apk | tee apk.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: privacy-browser-ar3-out
+          retention-days: 7
+          path: |
+            privacy-browser-3.20.1-ar3-unsigned.apk
+            apk.sha256
