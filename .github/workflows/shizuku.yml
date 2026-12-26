@@ -1,8 +1,8 @@
-name: shizuku-ar2
+name: shizuku-ar3
 on:
   push:
     paths:
-      - 'shizuku-14.0.47-ar2-source.zip'
+      - 'shizuku-14.0.47-ar3-source.zip'
       - '.github/workflows/shizuku.yml'
 defaults:
   run:
@@ -20,9 +20,9 @@ jobs:
       - name: Unpack the exact source
         run: |
           set -euo pipefail
-          echo "e1ba38897aa007749b7eaab34e1e4bf5c42da93db773869ae58030f998a4e72b  shizuku-14.0.47-ar2-source.zip" | sha256sum -c -
-          mkdir -p source && cd source && unzip -q ../shizuku-14.0.47-ar2-source.zip
-          echo "SRC=$PWD/shizuku-14.0.47-ar2" >> "$GITHUB_ENV"
+          echo "99a77e2c3950e8b2dbc8888821867e2fddaa165b05e367dc9b4617c268f25f89  shizuku-14.0.47-ar3-source.zip" | sha256sum -c -
+          mkdir -p source && cd source && unzip -q ../shizuku-14.0.47-ar3-source.zip
+          echo "SRC=$PWD/shizuku-14.0.47-ar3" >> "$GITHUB_ENV"
       - name: Gate 1 - the app's own custom-source audit
         run: |
           python3 "$SRC/ci/audit-custom-source.py"
@@ -105,18 +105,18 @@ jobs:
           cd "$SRC"
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$AAPT2" dump badging "$APK" | grep -E "^package:|^locales:|^native-code:" | cut -c1-200
-          "$AAPT2" dump badging "$APK" | grep -q "versionName='14.0.47-ar2'" || { echo "::error::wrong versionName"; exit 1; }
-          "$AAPT2" dump badging "$APK" | grep -q "versionCode='2305'" || { echo "::error::wrong versionCode"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "versionName='14.0.47-ar3'" || { echo "::error::wrong versionName"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "versionCode='2306'" || { echo "::error::wrong versionCode"; exit 1; }
           "$AAPT2" dump badging "$APK" | grep -q "locales:.*'ar'" || { echo "::error::Arabic missing"; exit 1; }
       - name: Collect the artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shizuku-ar2
+          name: shizuku-ar3
           if-no-files-found: warn
           path: |
-            source/shizuku-14.0.47-ar2/manager/build/outputs/apk/release/*.apk
-            source/shizuku-14.0.47-ar2/manager/build/outputs/mapping/release/mapping.txt
-            source/shizuku-14.0.47-ar2/manager/build/reports/lint-results-release.txt
-            source/shizuku-14.0.47-ar2/release-audit.json
+            source/shizuku-14.0.47-ar3/manager/build/outputs/apk/release/*.apk
+            source/shizuku-14.0.47-ar3/manager/build/outputs/mapping/release/mapping.txt
+            source/shizuku-14.0.47-ar3/manager/build/reports/lint-results-release.txt
+            source/shizuku-14.0.47-ar3/release-audit.json
             gate-log.txt
