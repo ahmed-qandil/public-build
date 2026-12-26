@@ -5,3 +5,4 @@ ZoomAbleFloatingActionButton    # each screen sets its contentDescription when i
 CodeWebView                     # a WebView: the document inside is what the reader reads; the view itself is not a control
 ContextMenuRecyclerView         # a list container: its rows carry the text
 FastScrollerRecyclerView        # a list container: its rows carry the text (same class of widget as ContextMenuRecyclerView)
+SymbolDrawerView                # a drawer panel of symbol buttons: the buttons inside carry the text
