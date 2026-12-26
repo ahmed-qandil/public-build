@@ -16,7 +16,7 @@ jobs:
       - name: Unpack the exact source
         run: |
           set -euo pipefail
-          echo "e40a148c32209298a6df1e2c5ef3df46321d846a4371960724ca5ba668830c2f  zipxtract-7.2-ar3-source.zip" | sha256sum -c -
+          echo "1721718290bb2f6e285e2c99ac13b4bba202574168ffa0ece3b2aff58817b6ee  zipxtract-7.2-ar3-source.zip" | sha256sum -c -
           mkdir -p source && cd source && unzip -q ../zipxtract-7.2-ar3-source.zip
           echo "SRC=$PWD/zipxtract-7.2-ar3" >> "$GITHUB_ENV"
       - name: Gate 1 - source checks

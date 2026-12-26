@@ -31,6 +31,9 @@ check('the update-mode card and the storage card are named',
       'contentDescription="@string/update_mode"' in xml and 'cardView.contentDescription = title' in code)
 check('every advanced-settings toggle is named',
       xml.count('contentDescription="@string/advanced_settings"') >= 2)
+check('the file row and the storage card are marked in the layout',
+      'importantForAccessibility="no"' in read('app/src/main/res/layout/list_item_file.xml')
+      and 'contentDescription="@string/storage_location"' in read('app/src/main/res/layout/item_storage_selection.xml'))
 check('the delete sheet has no English sample text', 'android:text="3 items' not in xml)
 check('the dead strings are gone', not ({'rar', 'zip', '_7z', 'change_unc'} & names))
 check('the locale list is Arabic and English only',
