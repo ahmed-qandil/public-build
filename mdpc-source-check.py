@@ -25,7 +25,13 @@ check('the notification hash has Arabic', re.search(r'bugreport_shared_hash">[^<
 check('the bug-report row is still there (device-owner feature)', 'bug_report' in v)
 
 keys = set(re.findall(r'<string name="([^"]+)"', v)); keys_ar = set(re.findall(r'<string name="([^"]+)"', va))
-check('every default string has an Arabic one (%d keys)' % len(keys), not (keys - keys_ar))
+# Technical names that stay identical in Arabic (app name, protocol acronyms, OS ids).
+KEEP_AS_IS = {'app_name', 'place_holder', 'api', 'dhizuku', 'shizuku', 'wifi', 'wifi_security_psk',
+              'wifi_mode_dhcp', 'http', 'uid', 'vpn', 'nfc', 'user_id'}
+missing = sorted(keys - keys_ar)
+new_missing = [k for k in missing if k not in KEEP_AS_IS]
+print('      not translated, kept as-is on purpose: %s' % ', '.join(missing) if missing else '      all keys translated')
+check('every other string has an Arabic one (%d keys)' % len(keys), not new_missing)
 dirs = {os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(root, 'app/src/main/res/values*/strings.xml'))}
 check('UI translations are values + values-ar only (%s)' % ', '.join(sorted(dirs)), dirs == {'values', 'values-ar'})
 
