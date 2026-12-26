@@ -416,6 +416,13 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     custom_unnamed = []
     unlabeled = []
     library_unlabeled = []
+    # Controls whose name is not in the layout because the host sets it at runtime: an
+    # AlertDialog fills button1/button2/button3 with the words it was given, and a one-widget
+    # layout is a row stub (a bare CheckBox or RadioButton) whose text comes from the row it is
+    # inflated into. Both are counted and printed apart, never dropped: the line still names
+    # every one of them, it just does not call them unnamed.
+    FRAMEWORK_RUNTIME_IDS = {'0x01020019', '0x0102001a', '0x0102001b'}
+    runtime_labelled = []
     inspected = 0
     a11y_app = 0
     a11y_lib = 0
@@ -427,6 +434,10 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             continue
         block = None
         found = []
+        layout_elements = 0
+        # A preference or list row keeps its words in the row's own TextView (text1) and lets the
+        # control beside it carry only a framework id; the row names the control.
+        row_text1 = '0x01020014' in tree
         # A TextView may name another element with android:labelFor. That is a real
         # label: the screen reader reads it with the control's value.
         label_for_targets = set(re.findall(r'labelFor\([^)]*\)=@?(0x[0-9a-f]+)', tree))
@@ -451,7 +462,15 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
                     else:
                         custom_unnamed.append('%s (%s)' % (simple, res_name))
             if (clickable or tag in CLICKABLE_TAGS) and not labeled and not has_text and not a11y_off:
-                if LIBRARY.match(res_name.split('/')[-1]):
+                row_stub = layout_elements == 1 and tag in CLICKABLE_TAGS
+                row_control = row_text1 and elem_raw_id.startswith('0x0102')
+                if elem_raw_id in FRAMEWORK_RUNTIME_IDS or row_stub or row_control:
+                    runtime_labelled.append(
+                        '%s %s (%s)%s' % (simple, id_names.get(elem_raw_id, elem_raw_id or '(no id)'),
+                                          res_name,
+                                          ' row stub' if row_stub else
+                                          ' row control' if row_control else ' dialog button'))
+                elif LIBRARY.match(res_name.split('/')[-1]):
                     a11y_lib += 1
                 else:
                     a11y_app += 1
@@ -462,6 +481,7 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             if st.startswith('E: '):
                 close(block)
                 inspected += 1
+                layout_elements += 1
                 block = [st[2:].split()[0], False, False, False, False, '', '']
             elif block is not None and 'contentDescription' in st:
                 block[1] = True
@@ -507,6 +527,9 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     if library_unlabeled:
         info('library layouts with unlabeled icon controls (a library file, not ours): %s'
              % ', '.join(library_unlabeled[:6]))
+    if runtime_labelled:
+        info('%d control(s) whose text the host sets at runtime, not the layout: %s'
+             % (len(runtime_labelled), '; '.join(runtime_labelled[:12])))
     info('accessibility scope: %d clickable element(s) in this app\'s layouts with no text and no '
          'contentDescription (%d more in library layouts)' % (a11y_app, a11y_lib))
     for item in a11y_list[:80]:
@@ -557,7 +580,7 @@ def needs_translation(path):
 LANG_DIR = re.compile(r'^values-(?:b\+[a-z]{2,3}(?:\+[A-Za-z0-9]+)*|[a-z]{2,3}(?:-r[A-Z]{2})?)$')
 
 
-def check_source(tree):
+def check_source(tree, res=None):
     """Source-side checks: which languages the app ships, and Arabic completeness.
 
     Language folders are values-<lang>[-rREGION] or values-b+<lang>; other values-*
@@ -566,9 +589,11 @@ def check_source(tree):
     because a project may split its English strings over many files and keep one
     Arabic file, or the other way round.
     """
-    res = os.path.join(tree, 'app/src/main/res')
+    # A project may keep its resources somewhere other than app/src/main/res (Shizuku Next
+    # keeps them under manager/), so the caller can name the folder outright.
+    res = res or os.path.join(tree, 'app/src/main/res')
     if not os.path.isdir(res):
-        info('no app/src/main/res in %s: source checks skipped' % tree)
+        info('no %s: source checks skipped' % res)
         return
     head('source: languages and Arabic parity')
     dirs = sorted(os.path.basename(d) for d in glob.glob(os.path.join(res, 'values-*')) if os.path.isdir(d))
@@ -617,6 +642,7 @@ def main():
     ap.add_argument('--apk', required=True)
     ap.add_argument('--aapt2', default='aapt2')
     ap.add_argument('--source')
+    ap.add_argument('--res', help='res folder for the source checks, when it is not app/src/main/res')
     ap.add_argument('--allow', default='')
     args = ap.parse_args()
 
@@ -626,7 +652,7 @@ def main():
 
     check_apk(args.apk, args.aapt2, allow, load_xml_allow(), load_text_allow())
     if args.source:
-        check_source(args.source)
+        check_source(args.source, args.res)
 
     print('\n%d passed, %d failed' % (len(PASSES), len(FAILS)))
     if FAILS:

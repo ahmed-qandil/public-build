@@ -1,0 +1,109 @@
+name: shizuku-ar2
+on:
+  push:
+    paths:
+      - 'shizuku-14.0.47-ar2-source.zip'
+      - '.github/workflows/shizuku.yml'
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Unpack the exact source
+        run: |
+          set -euo pipefail
+          echo "f620c652eb7031e6bf8b03cd419b4fc482e2b48e26846e63e17d2bf704eb6431  shizuku-14.0.47-ar2-source.zip" | sha256sum -c -
+          mkdir -p source && cd source && unzip -q ../shizuku-14.0.47-ar2-source.zip
+          echo "SRC=$PWD/shizuku-14.0.47-ar2" >> "$GITHUB_ENV"
+      - name: Gate 1 - the app's own custom-source audit
+        run: python3 "$SRC/ci/audit-custom-source.py" && echo "custom source audit: OK"
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager)"
+          (yes || true) | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+      - name: Unsigned release init script
+        run: |
+          cat > /tmp/unsigned-release.init.gradle <<'INIT'
+          allprojects { project ->
+            project.afterEvaluate {
+              project.plugins.withId('com.android.application') {
+                project.android.buildTypes.release.signingConfig = null
+              }
+            }
+          }
+          INIT
+      - name: Gate 2 - unit tests
+        run: |
+          set -euo pipefail
+          cd "$SRC"; chmod +x gradlew
+          ./gradlew :manager:testReleaseUnitTest --no-daemon --no-parallel --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -15
+      - name: Gate 3 - lint (an error fails the build)
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          set +e
+          ./gradlew :manager:lintRelease --no-daemon --no-parallel --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -8
+          rc=${PIPESTATUS[0]}
+          R=$(find manager/build -name 'lint-results-release.txt' | head -1)
+          if [ -n "$R" ]; then echo "LINT: $(grep -c 'Error:' "$R") errors, $(grep -c 'Warning:' "$R") warnings"; grep 'Error:' "$R" | head -40; fi
+          exit $rc
+      - name: Gate 4 - the release APK
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          ./gradlew :manager:assembleRelease --no-daemon --no-parallel --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -I /tmp/unsigned-release.init.gradle --console=plain 2>&1 | tail -12
+      - name: Gate 5 - unsigned, and the app's own release audit
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          python3 ci/audit-release.py
+          APK=$(ls manager/build/outputs/apk/release/*.apk | head -1)
+          test -n "$APK"; echo "APK=$APK" >> "$GITHUB_ENV"; ls -l "$APK"
+          if "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify "$APK" 2>&1; then
+            echo "::error::the release APK verifies as signed; the deliverable must be unsigned"; exit 1
+          else
+            echo "OK: unsigned (apksigner verify fails as expected)"
+          fi
+      - name: Gate 6 - the shared Arabic gate on the APK and the tree
+        run: |
+          set -euo pipefail
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" \
+            --source "$SRC" --res "$SRC/manager/src/main/res" 2>&1 | tee gate-log.txt | tail -40
+      - name: Gate 7 - version, languages, ABIs
+        run: |
+          set -euo pipefail
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT2" dump badging "$APK" | grep -E "^package:|^locales:|^native-code:" | cut -c1-200
+          "$AAPT2" dump badging "$APK" | grep -q "versionName='14.0.47-ar2'" || { echo "::error::wrong versionName"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "versionCode='2305'" || { echo "::error::wrong versionCode"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "locales:.*'ar'" || { echo "::error::Arabic missing"; exit 1; }
+      - name: Collect the artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shizuku-ar2
+          if-no-files-found: warn
+          path: |
+            source/shizuku-14.0.47-ar2/manager/build/outputs/apk/release/*.apk
+            source/shizuku-14.0.47-ar2/manager/build/outputs/mapping/release/mapping.txt
+            source/shizuku-14.0.47-ar2/manager/build/reports/lint-results-release.txt
+            source/shizuku-14.0.47-ar2/release-audit.json
+            gate-log.txt
