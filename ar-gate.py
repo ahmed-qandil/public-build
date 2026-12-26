@@ -396,7 +396,7 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             id_names[_m.group(1)] = _m.group(2)
 
     head('labels: every icon control has a name')
-    LIBRARY = re.compile(r'^(exo_|mtrl_|abc_|design_|preference_|browser_|material_|notification_|support_|swiperefresh)', re.I)
+    LIBRARY = re.compile(r'^(exo_|mtrl_|m3_|abc_|design_|preference_|browser_|material_|notification_|support_|swiperefresh|chip_)', re.I)
     # controls a user presses; counted even when the layout does not set clickable,
     # because the listener usually lives in code
     # ImageView is not here on purpose: it is only pressable when the layout sets
