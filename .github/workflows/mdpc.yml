@@ -1,0 +1,75 @@
+name: mdpc-ar4
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Unpack the exact source
+        run: |
+          set -euo pipefail
+          echo "bc5c348cb08316f25456c798a59bf231cca6e7d326446f69faf64ab91d2f6487  mdpc-7.3.0-ar4-source.zip" | sha256sum -c -
+          mkdir -p source && cd source && unzip -q ../mdpc-7.3.0-ar4-source.zip
+          echo "SRC=$PWD/MDPC-7.3.0-ar4" >> "$GITHUB_ENV"
+          touch "$PWD/MDPC-7.3.0-ar4/local.properties"
+      - name: Gate 1 - source checks
+        run: python3 mdpc-source-check.py "$SRC" | tail -30
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gate 2 - unit tests and compile
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain 2>&1 | tail -20
+      - name: Gate 3 - lint (errors fail the build)
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          set +e
+          ./gradlew :app:lintDebug --no-daemon --console=plain 2>&1 | tail -30
+          rc=${PIPESTATUS[0]}
+          REPORT=$(find "$SRC/app/build" -name 'lint-results-debug.txt' | head -1)
+          if [ -n "$REPORT" ]; then echo "===== full lint report ====="; grep -E "Error:" "$REPORT" | head -60; fi
+          exit $rc
+      - name: Gate 4 - build the release APK
+        run: |
+          set -euo pipefail
+          cd "$SRC"
+          ./gradlew :app:assembleRelease --no-daemon --console=plain 2>&1 | tail -25
+      - name: Gate 5 - shared Arabic gate on the built APK
+        run: |
+          set -euo pipefail
+          APK=$(find "$SRC/app/build/outputs/apk/release" -name '*.apk' | head -1)
+          test -n "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          ls -l "$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 ar-gate.py --apk "$APK" --aapt2 "$AAPT2" | tail -30
+      - name: Gate 6 - locales, version and package
+        run: |
+          set -euo pipefail
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          python3 vlc-locales.py "$APK" "$AAPT2"
+          "$AAPT2" dump badging "$APK" | grep -E "^package:|^native-code:|^locales:" | cut -c1-300
+          "$AAPT2" dump badging "$APK" | grep -q "versionName='7.3.0-ar4'" || { echo "::error::wrong versionName"; exit 1; }
+          "$AAPT2" dump badging "$APK" | grep -q "versionCode='4303'" || { echo "::error::wrong versionCode"; exit 1; }
+          echo "version: 7.3.0-ar4 / 4303"
+          cp "$APK" MDPC-7.3.0-ar4-unsigned.apk
+          sha256sum MDPC-7.3.0-ar4-unsigned.apk | tee apk.sha256
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdpc-ar4-out
+          retention-days: 7
+          path: |
+            MDPC-7.3.0-ar4-unsigned.apk
+            apk.sha256
+            source/MDPC-7.3.0-ar4/app/build/outputs/apk/**/*.apk
