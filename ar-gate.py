@@ -389,6 +389,12 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
         info('%d literal(s) allowed by ar-gate-xml-allow.txt: %s'
              % (len(single), '; '.join(single[:10])))
 
+    id_names = {}
+    for _line in resources.splitlines():
+        _m = re.match(r'\s+resource (0x[0-9a-f]+) id/(\S+)', _line)
+        if _m:
+            id_names[_m.group(1)] = _m.group(2)
+
     head('labels: every icon control has a name')
     LIBRARY = re.compile(r'^(exo_|mtrl_|abc_|design_|preference_|browser_|material_|notification_|support_|swiperefresh)', re.I)
     # controls a user presses; counted even when the layout does not set clickable,
@@ -413,6 +419,7 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
     inspected = 0
     a11y_app = 0
     a11y_lib = 0
+    a11y_list = []
     for entry in sorted(layouts):
         res_name = file_to_name[entry]
         tree = run([aapt2, 'dump', 'xmltree', '--file', entry, apk])
@@ -420,12 +427,15 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
             continue
         block = None
         found = []
+        # A TextView may name another element with android:labelFor. That is a real
+        # label: the screen reader reads it with the control's value.
+        label_for_targets = set(re.findall(r'labelFor\([^)]*\)=@?(0x[0-9a-f]+)', tree))
 
         def close(b):
             nonlocal a11y_app, a11y_lib
             if not b:
                 return
-            tag, labeled, clickable, has_text, a11y_off = b
+            tag, labeled, clickable, has_text, a11y_off, elem_id, elem_raw_id = b
             if tag == 'ImageButton' and not labeled:
                 found.append(tag)
             elif tag == 'ImageView' and clickable and not labeled:
@@ -445,15 +455,23 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
                     a11y_lib += 1
                 else:
                     a11y_app += 1
+                    a11y_list.append('%s %s (%s)' % (simple, id_names.get(elem_raw_id, elem_raw_id or '(no id)'), res_name))
 
         for line in tree.splitlines():
             st = line.strip()
             if st.startswith('E: '):
                 close(block)
                 inspected += 1
-                block = [st[2:].split()[0], False, False, False, False]
+                block = [st[2:].split()[0], False, False, False, False, '', '']
             elif block is not None and 'contentDescription' in st:
                 block[1] = True
+            elif block is not None and 'id(0x' in st and ':' in st:
+                m_id = re.search(r'=@?(0x[0-9a-f]+)', st)
+                if m_id:
+                    block[6] = m_id.group(1)
+                    block[5] = m_id.group(1)
+                    if m_id.group(1) in label_for_targets:
+                        block[1] = True
             elif block is not None and 'clickable' in st and st.endswith('=true'):
                 block[2] = True
             elif block is not None and (':text(' in st or ':hint(' in st):
@@ -491,6 +509,10 @@ def check_apk(apk, aapt2, allow, xml_allow, text_allow):
              % ', '.join(library_unlabeled[:6]))
     info('accessibility scope: %d clickable element(s) in this app\'s layouts with no text and no '
          'contentDescription (%d more in library layouts)' % (a11y_app, a11y_lib))
+    for item in a11y_list[:80]:
+        info('   unnamed: %s' % item)
+    if len(a11y_list) > 80:
+        info('   ... and %d more' % (len(a11y_list) - 80))
     info('layout files checked: %d, elements: %d' % (len(layouts), inspected))
 
 
