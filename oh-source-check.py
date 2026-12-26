@@ -35,10 +35,20 @@ for p in layouts:
 check('XML parse: %d layout files' % len(layouts), not bad)
 for x in bad[:4]: print('   ', x)
 
-lit = re.compile(r'android:(text|hint)="(?![@?])[^"]*[A-Za-z]{2,}')
-left = ['%s:%d' % (os.path.basename(p), i) for p in layouts
-        for i, l in enumerate(open(p, encoding='utf-8'), 1) if lit.search(l)]
-check('no English text written inside layouts', not left)
+# Design-time sample text in adapter item layouts: the adapter replaces every one of
+# these at bind time, and the approved change list says to leave them alone.
+PLACEHOLDER = {'OpenHub', 'OpenHub description', 'An android client for GitHub.',
+               'CommitFilesFragment.java', 'Rays yu', 'ThirtyDegreesRay', 'owner',
+               '3 hours ago'}
+lit = re.compile(r'android:(text|hint)="(?![@?])([^"]*[A-Za-z]{2,})"')
+left = []
+for p in layouts:
+    for i, l in enumerate(open(p, encoding='utf-8'), 1):
+        m = lit.search(l)
+        if m and m.group(2) not in PLACEHOLDER:
+            left.append('%s:%d %s' % (os.path.basename(p), i, m.group(2)[:40]))
+check('no English UI copy written inside layouts (%d design-time placeholders allowed)' % len(PLACEHOLDER), not left)
+if left: print('   left:', ', '.join(left[:8]))
 
 dirs = {os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(root, 'app/src/main/res/values*/strings*.xml'))}
 check('UI translations are values + values-ar only (%s)' % ', '.join(sorted(dirs)), dirs == {'values', 'values-ar'})
