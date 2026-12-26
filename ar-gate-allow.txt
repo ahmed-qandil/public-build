@@ -4,3 +4,4 @@
 # the app itself, or says a newer version of the app is out, fails anyway.
 
 update_available  # Aurora Store: a counter of updates available for the user's OTHER installed apps (e.g. "%d updates available"). It is not an update of Aurora itself; the self-update rule is what the gate is for.
+bug_report  # MDPC: the device-owner "تقرير الأخطاء" row. The user's change list for 7.3.0-ar4 keeps this row on purpose ("do NOT touch"); it opens a bug report, it is not an About/donate/rate entry.
