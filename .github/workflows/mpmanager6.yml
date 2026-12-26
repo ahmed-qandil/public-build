@@ -1,4 +1,4 @@
-# re-run note: 2026-12-25 15:17 - same verified source zip, Gate 1 runs the bundle verifier with its manifest
+# re-run note: 2026-12-26 19:15 - source zip rebuilt after the Gate 2 compile fix (R import in FlutterSslPatcher, context.getString in PrivacyAuditDialog); Gate 1 runs the bundle verifier with its manifest
 name: mpmanager-ar6
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l mp-manager-1.1.4-ar6-source.zip
-          echo "f1b31a785f128a4fcc74ce88cfb0394dfb66d2eb16d6167f197ce70bcdb9cdb1  mp-manager-1.1.4-ar6-source.zip" | sha256sum -c -
+          echo "3e0ccef456903e282a64e627a6d9537fbe36ee309d7fe60cc66193ddfc085016  mp-manager-1.1.4-ar6-source.zip" | sha256sum -c -
           mkdir -p source
           unzip -q mp-manager-1.1.4-ar6-source.zip -d source
           test -d source/MP-Manager-1.1.4-ar6
